@@ -7,9 +7,16 @@ on submission day.
 
 from __future__ import annotations
 
+from .decomposed import predict_fn as decomposed
 from .structure_specialists import predict_fn as two_stage_struct
 from .structure_specialists import predict_fn_xgb as two_stage_struct_xgb
 from .two_stage import predict_fn as two_stage
 from .two_stage import predict_fn_clustered as two_stage_cw
 
-__all__ = ["two_stage", "two_stage_cw", "two_stage_struct", "two_stage_struct_xgb"]
+__all__ = [
+    "decomposed",
+    "two_stage",
+    "two_stage_cw",
+    "two_stage_struct",
+    "two_stage_struct_xgb",
+]

@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ires.baselines import BASELINES  # noqa: E402
 from ires.data import load_benchmark, load_train  # noqa: E402
 from ires.models import (  # noqa: E402
+    decomposed,
     two_stage,
     two_stage_cw,
     two_stage_struct,
@@ -38,6 +39,7 @@ from ires.validation import SEED  # noqa: E402
 MODELS = (
     dict(BASELINES)
     | {
+        "decomposed": decomposed,
         "two_stage": two_stage,
         "two_stage_cw": two_stage_cw,
         "two_stage_struct": two_stage_struct,

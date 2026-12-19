@@ -68,7 +68,7 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 |---|---|---|---|
 | **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
 | **Marko** | **Separate myotubes from T cells** — ρ(Δlog2) 0.514 for that pair against 0.845 and 0.886 for the hepatocyte pairs | worth **+2.89**, the largest reachable number left; more than his last three experiments combined | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
-| **Andrii** | **Hepatocyte within-active ρ** — currently 0.505 | it is now the best-paying number on the board: it feeds block 2, the only reachable part of block 3, **and** the hepatocyte bonus, so each +0.1 is worth about +1.0 | `src/ires/celltypes/`, `scripts/analyze_*.py` |
+| **Andrii** | **ITAF expression features** ([ADR-0008](docs/decisions/ADR-0008-itaf-expression-features.md)) | the only route to block 4's +2.89: EXP-010 proved sequence-only features cannot separate myotubes from T cells, whatever the architecture | `src/ires/celltypes/` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
 **Ivan:** bank the first submission with `two_stage`, not `two_stage_struct` — it is worse but has
@@ -125,49 +125,35 @@ Two small asks: make `_gbm` warn once when it falls back off lightgbm instead of
 that silence cost me a bad verification today — and your EXP-005 item 3 (folding shuffled sequences
 to test the hepatocyte delta) is still yours, behind myotubes.
 
-**Andrii:** take **hepatocyte within-active ρ**, currently `0.505`. Since the organizers named
-hepatocytes for the bonus ([BonusTaskDescription.md](BonusTaskDescription.md)), this one number is
-now the best-paying quantity in the project — it is the only thing that pays three times:
+**Andrii:** build **ITAF expression features** — [ADR-0008](docs/decisions/ADR-0008-itaf-expression-features.md),
+which reverses ADR-0006's instruction not to touch the extension dataset. Read EXP-010 first; it is
+the reason your task changed.
 
-| Where a `+0.1` in hepatocyte ρ lands | Worth |
-|---|---:|
-| Block 2, rank (6 pts per cell type) | **+0.6** |
-| Bonus, rank (3 pts, hepatocytes only) | **+0.3** |
-| Block 3 and bonus magnitude | **0 → a fraction**, see below |
+The short version: block 4's shortfall is one pair, myotubes against T cells at ρ(Δlog2) `0.514`
+where the hepatocyte pairs reach `0.845` and `0.886`, and closing it is worth **+2.89** — more than
+every other lever combined. I built the architecture that was supposed to close it and lost 2.6
+points. The diagnosis is that **every feature we have is a function of the sequence alone**, so the
+same sequence hands all three heads an identical vector and the only thing distinguishing the
+myotube head from the T-cell head is labels correlated at `+0.744`. No rearrangement fixes that.
 
-Block 3 is the interesting one. It reads `0.00` everywhere and cannot be bought with calibration —
-`R_hi` *is* the κ-predictor's RMSE, so shrinking toward κ approaches 0 from below and never passes
-it (EXP-006, measured twice). But hepatocytes are the **only** cell type close to the ceiling:
-RMSE `0.4013` against an `R_hi` of `0.3858`, a gap of `0.015`. You are the only person who can
-close it, and ρ is the only thing that will.
+Yours would be the first cell-type-specific input in the pipeline:
 
-Two things not to repeat:
+    f(i, c) = Σ_j  motif_count(ITAF j, sequence i) × expression(ITAF j, cell type c)
 
-- **Do not restrict training rows to the 1,598 hepatocyte-measured sequences.** The rule restricts
-  *labels*, not sequences; the head masks unlabelled rows out of every fit already, and the other 88
-  still contribute k-mer, structure and kNN context. I restricted them and lost 0.067 bonus points
-  for it (EXP-006).
-- **Do not touch block 4.** It is at `15.72 / 21` from per-cell offsets alone, and EXP-007 showed
-  that anything which improves block-1 ranking at the expense of magnitudes gives back more than it
-  gains, because one submitted number per sequence and cell type serves all four blocks.
+which differs per cell type for the same sequence by construction. The extension supplies the
+expression side per cell type: myotubes 5 samples, CD8 T cells 5, hepatocytes 3.
 
-Where to work: `src/ires/celltypes/` is yours — ITAF expression descriptors from the RNA-seq
-extension, which ADR-0006 told everyone not to start and which this finding reopens **for blocks 2
-and 3 only**. Structure features and myotubes are Marko's, so leave both alone. Worth knowing
-before you start: EXP-004 found the hepatocyte head is reading composition only — shuffle a true
-active while holding composition fixed and its prediction moves by `0.014` log2, against `0.71` and
-`0.83` for the other two cell types. Whatever carries hepatocyte specificity, we are not yet
-encoding it, which is why this is a feature problem and not a model problem. Marko has already
-spent two experiments showing that more model families do not help.
+Four limits, which is where ADR-0006's caution was right even though its conclusion was not.
+Normalise within cell type and use *relative* expression across cell types — 3 to 5 samples cannot
+support finer. Start from a named literature ITAF set (PTBP1, PCBP1/2, hnRNP A1, ITAF45, La/SSB,
+eIF4G), several of whose motifs `structure.py` already counts; do not mine all 39,376 genes, that is
+the time sink ADR-0006 was warning about. Judge on the **myotube/T-cell pair reported per pair**, not
+the total — a gain there hides inside an unchanged total, and the hepatocyte pairs are near their
+ceiling. And leave block 1 trades alone; EXP-007 settled those.
 
-Measure with `python scripts/run_cv.py --model <name> --note "..."`, and report the hepatocyte row
-of the per-cell table, not just the total — a hepatocyte gain can hide inside an unchanged total.
-
-**Stiven:** lead with the measured negative results — the dinucleotide-shuffle control landing at
-exactly 0.500, the hepatocyte head being composition-only, performance holding on low-homology
-sequences (the real screening regime), and nested selection showing our own 34.8 was really 34.4.
-The brief explicitly rewards "an explicit list of limitations and failure modes", and measured ones
-are rare.
+A null result is a real possibility on 13 samples, and it is still worth having: if the pair moves
+by less than `+0.05`, block 4 is closed at ~15.7 for this competition and we say so. Either way you
+produce the first honest answer to *why* an IRES is cell-type-specific, which Stiven can use.
 
 ### Module ownership
 
@@ -198,7 +184,7 @@ Claim a row before you start, so two agents never edit the same file.
 | Bonus (hepatocytes) | **~3.6 / 9, unconditional.** Organizers named `hepa` and score it from the main submission's `rel_hepa` column if no specialist beats it — ours does not ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)). Ship no separate artefact |
 | Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
-| Open decisions | none — all seven accepted |
+| Open decisions | none — all eight accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Biggest reachable gain | **block 4's myotube/T-cell pair: ρ 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth +2.89** ([EXP-008](docs/experiments/EXP-008-headroom.md)) |
 | Cheapest gain | a per-cell intercept, +0.14, free — and hepatocyte AUPRC, worth twice myotube AUPRC per unit because π is 0.56 there |
@@ -224,6 +210,7 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | **accepted** | Ivan | keep the 5-mer kNN; no MMseqs2 until a learned feature beats it on myotubes; separate heads mandatory |
 | [0006](docs/decisions/ADR-0006-effort-allocation.md) | Where we spend the remaining time | **accepted** | Ivan | submission first, then presentation (15 pts) and bonus (9 pts); block 3 is a mirage worth ~2 |
 | [0007](docs/decisions/ADR-0007-reopen-adr0005-mtubes.md) | Reopen ADR-0005 on myotubes | **accepted** | Marko | learned stage 2 beat the 0.263 trigger; keep `knn_k5` in the ensemble, keep MMseqs2/BLAST deferred |
+| [0008](docs/decisions/ADR-0008-itaf-expression-features.md) | ITAF expression features | **accepted** | Ivan / Andrii | reverses ADR-0006 on the extension dataset: block 4's gap needs cell-type-specific inputs, which sequence-only features cannot give |
 
 ---
 

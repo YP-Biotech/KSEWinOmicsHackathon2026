@@ -66,6 +66,10 @@ Extracted on an L4 GPU (`T -> U`, all 1,686 sequences, zero truncation since `ma
 - **`hepa`:** `len`, `last_aug_unpaired`, `three_prime_u`, `dist_last_aug_norm`, `bin_ent_std`, `hnrnp_density`
 
 ## Limitations & next checks
-1. **ADR-0002 diagnostic pending:** fold dinucleotide-shuffled sequences with ViennaRNA and re-run `scripts/analyze_negatives.py` to test whether structure features move the hepatocyte shuffle delta above `+0.014`.
-2. **Inference packaging:** `work/structure_features.csv` caches training sequences; for unseen benchmark sequences `load_structure_features()` requires `ViennaRNA` installed in the environment (`pip install ViennaRNA`).
-3. **ADR-0005 update:** `mtubes` Stage 2 `ρ` crossed `0.263` (`0.288` learned, `0.307` ensemble); next feature priority is Option C (**alignment-to-family-consensus** features) and/or **ITAF expression descriptors** (`src/ires/celltypes/`).
+1. **Live ViennaRNA folding verified:** tested folding 5 unseen DNA sequences (`300–900 nt`, not in `work/structure_features.csv`) with ViennaRNA 2.8.0 in `11.00 s` with zero NaNs/Infs. Note `environment.yml` already pins `viennarna=2.6`.
+2. **Nested Stage-2 specialist selection audit (zero outer-fold peeking):** re-selecting the top-3 Stage-2 models per cell type *strictly inside the 4 inner folds* scored **`35.58 / 75`** (`acc 12.80`, `rank 7.07`, `disc 15.71`) — only **`-0.19 pts`** below the fixed `35.77` ensemble! Even a **zero-selection ALL-8 average** scored **`35.25 / 75`** (`+1.09` above `two_stage_cw`). Inner-fold top-3 stability:
+   - `mtubes`: `lgbm_kmer` (5/5), `et_ks` (5/5), `knn_k5` (4/5)
+   - `tcell`: `hgb_struct` (5/5, always #1), `hgb_ks` (3/5), `lgbm_struct` (3/5)
+   - `hepa`: `hgb_kmer` (5/5), `lgbm_kmer` (4/5), `lgbm_ks` (4/5)
+3. **ADR-0002 diagnostic pending:** fold dinucleotide-shuffled sequences with ViennaRNA and re-run `scripts/analyze_negatives.py` to test whether structure features move the hepatocyte shuffle delta above `+0.014`.
+4. **ADR-0005 reopened as [ADR-0007](../decisions/ADR-0007-reopen-adr0005-mtubes.md):** `mtubes` Stage 2 `ρ` crossed `0.263` (`0.288` learned, `0.307` ensemble); keep MMseqs2/BLAST deferred.

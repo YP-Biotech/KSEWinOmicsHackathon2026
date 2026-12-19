@@ -86,15 +86,15 @@ gap is the entire remaining opportunity in block 3, and it needs better ρ, not 
 1. **The headline is uncertain by a factor of three.** The brief says the retained metrics are worth
    *"up to 3 extra points each"* and caps the bonus at 9. Three blocks at 3 points each is the only
    reading reaching exactly 9 for a single named cell type, so that is what `BONUS_POINTS` assumes.
-   Under the alternative reading — 3 points per cell type — our figures become 0.63 / 1.19 / 1.16.
+   Under the alternative reading — 3 points per cell type — our figures become 0.61 / 1.20 / 1.18.
    Both readings rank models identically, so no decision here depends on it; only the headline does.
 2. Scales were fitted on our training spread, not the benchmark's, which is tighter. Since the fit
    reproduces the existing default to within 6 %, nothing turns on this.
-4. Every number here was re-measured with `lightgbm`, `xgboost` and `ViennaRNA 2.8` installed. The
-   first version of this record was not — see the correction above.
 3. The specialist discards two thirds of each fit, because `structure_specialists.py` is Marko's
    under the ownership table and computes all three heads. A `cells=` parameter would fix that; it
    is his call, not mine, and the waste is compute only.
+4. Every number here was re-measured with `lightgbm`, `xgboost` and `ViennaRNA 2.8` installed. The
+   first version of this record was not — see the correction above.
 
 ## Consequences
 

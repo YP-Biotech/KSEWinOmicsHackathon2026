@@ -1,0 +1,20 @@
+name: ires-hack
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - numpy=2.1
+  - pandas=2.2
+  - scipy=1.14
+  - scikit-learn=1.5
+  - matplotlib=3.9
+  - seaborn=0.13
+  - biopython=1.84
+  - jupyterlab=4.2
+  # RNA secondary structure. ViennaRNA is the one with a Python binding;
+  # pin it before anyone builds structure features, so folds are reproducible.
+  - viennarna=2.6
+  - pip
+  - pip:
+      - -e .

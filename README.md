@@ -1,119 +1,231 @@
-# KSE Winter Omics Hackathon 2026 — Finding New IRES Elements for Circular RNA
+# IRES activity prediction — team solution
 
-Partner: **Yuria-Pharm (YP Biotech)**
+In silico screening pipeline that takes an RNA sequence and a target cell type and predicts its
+IRES activity relative to a PV IRES reference. Built for the KSE Winter Omics Hackathon 2026
+(partner: Yuria-Pharm). The organizers' task description, data and scoring leaflet are in
+[`Task/`](Task/), [`Data/`](Data/) and [`Submission/`](Submission/) and are **read-only**.
 
-This repository holds the task description and the dataset for the KSE Winter Omics Hackathon 2026 challenge: design of  *in silico* screening pipeline that takes an arbitrary RNA sequence and a target cell type and predicts
-the sequence's activity as an **IRES** (internal ribosome entry site), expressed **relative to a
-PV IRES reference variant**, at a scale usable for metagenomic screening.
+**This README is the team's single source of truth.** If a strategic choice is not written down
+here or in [`docs/decisions/`](docs/decisions/), it is not a team decision — it is one person's
+opinion living in one person's chat history. Read [How we work](#how-we-work) before your first
+commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md).
 
-## Repository contents
+---
 
-```
-Task/        Winter Omics Hackathon — IRES for circRNA CellTypes-UpdatedScoring.docx
-Data/        WinOmicsHack_YP_IRES_train.tsv      MPRA training set (organizer-provided)
-Submission/  submission_template.csv             empty submission template
-             scoring_leaflet.pdf                 exact scoring formulas and constants
-Extension datasets/
-  extension_rnaseq/                              bulk RNA-seq profiles of the three cell types
-```
+## Status
+
+| | |
+|---|---|
+| Best out-of-fold score | **33.24 / 75** (`length_gc` composition baseline, [EXP-001](docs/experiments/EXP-001-composition-baseline.md)) |
+| Open decisions | ADR-0002 (negative set), ADR-0003 (training objective) |
+| Warm-up deliverable | not started |
+| Submission file | not produced |
+
+Update this table in the same pull request that changes the thing it describes.
+
+---
+
+## Decision index
+
+One row per strategic choice. `accepted` decisions are binding — contradict one and your pull
+request gets rejected. To change an accepted decision, open a new one that supersedes it.
+
+| # | Decision | Status | Owner | Choice in one line |
+|---|---|---|---|---|
+| [0001](docs/decisions/ADR-0001-validation-protocol.md) | Validation protocol | **accepted** | — | 5-fold CV grouped on `cluster`, scored only by `ires.scoring` |
+| [0002](docs/decisions/ADR-0002-negative-set.md) | Negative set strategy | proposed | — | open: how we build negatives and whether we use them at all |
+| [0003](docs/decisions/ADR-0003-training-objective.md) | Training objective | proposed | — | open: how to stop regression-to-the-mean costing us all 15 magnitude points |
+
+---
+
+## The problem, in the terms the scoring uses
+
+Circular RNA has no 5′ cap, so translation has to start at an IRES. IRES activity is set by
+tertiary structure and by cell-type-specific ITAFs (PCBP2, PTBP1, La, hnRNP A1, DAP5), not by any
+linear motif — single substitutions can destroy it, and the structural classes (picornaviral I–IV,
+HCV-like, CrPV-like factor-independent, cellular) do not reduce to one model. That is the biology.
+What we are actually optimising is this:
+
+| Block | Points | Metric | What it rewards |
+|---|---|---|---|
+| 1. Accuracy | 21 | `7 · clip((AUPRC − π)/(1 − π), 0, 1)` per cell type | ranking actives above inactives |
+| 2. Rank | 18 | `6 · clip(ρ, 0, 1)` per cell type, **true actives only** | ordering the actives correctly |
+| 3. Magnitude | 15 | `5 · clip((R_hi − RMSE)/(R_hi − R_lo), 0, 1)`, **true actives only** | calibrated log2 values |
+| 4. Discrimination | 21 | `21 · clip(mean ρ_Δ, 0, 1)` over the three cell-type pairs | cell-type **specificity**, not activity |
+| 5. Presentation | 15 | 5 min: architecture, validation, limitations | — |
+
+Four facts that follow from the formulas and should shape what you build:
+
+1. **Blocks 2 and 3 are scored on true actives only.** A model fitted to minimise error over all
+   1,686 sequences is being scored on the ~12–56 % of them that are active. Regression to the mean
+   is not a small penalty here; it cost the baseline all 15 magnitude points.
+2. **Block 4 is worth as much as block 1 and ignores activity entirely.** It scores the Spearman
+   correlation of *differences* between cell types. A model that predicts one number per sequence
+   and copies it across all three cell types scores 0 of 21, however good its biology.
+3. **The cell types are not interchangeable.** Active fractions are π = 0.123 (mtubes), 0.178
+   (tcell), 0.560 (hepa). Hepatocytes are a near-balanced problem; myotubes are a needle hunt.
+   The same architecture will not be equally good at all three.
+4. **`R_hi` is stricter than it looks.** It is the constant-predictor RMSE on the organizers'
+   benchmark actives (0.4911 / 0.6976 / 0.3858), and it is *lower* than the same quantity on our
+   training actives (0.661 / 0.768 / 0.435). Their benchmark actives are tighter than ours, so the
+   magnitude block is harder than a local estimate suggests.
+
+`κ` (0.8518 / 1.0658 / 0.6422) reproduces exactly as the mean log2 of the training actives, which
+confirms our reading of the leaflet.
+
+---
 
 ## Data
 
-### Training set — `Data/WinOmicsHack_YP_IRES_train.tsv`
+Organizer-provided, in `Data/` — **never edit these files, never commit anything derived from them
+that is large**:
 
-MPRA measurements from YP Biotech of relative potency vs. a PV IRES variant in three cell
-types: **mtubes** (myotubes), **tcell**, **hepa** (hepatocytes).
+- `WinOmicsHack_YP_IRES_train.tsv` — 1,686 MPRA-measured sequences in **1,522 identity clusters**,
+  300–1,000 nt. `rel_*` / `log2_*` / `active_*` per cell type; 1,598 measured in all three.
+  `organism`, `family`, `taxonomy` are **inferred, not sourced** — treat as a hint, verify before
+  relying on them.
+- `Extension datasets/extension_rnaseq/` — bulk RNA-seq for the three cell types (13 samples,
+  39,376 genes, raw counts, three GEO series). Optional. Normalise before comparing anything; the
+  purpose is qualitative (which genes are on), and it is the obvious route to ITAF-expression
+  descriptors for block 4.
 
-- 1,686 sequences, grouped into 1,522 sequence-identity clusters
-- 1,598 sequences measured in all three cell types; 88 measured in two
+Positives beyond the MPRA set (IRESite, Rfam, published MPRA) and the entire negative set are
+**ours to assemble** — that is deliberately part of the task, and it is ADR-0002.
 
-- Taxonomy is inferred and not soourced from the original sequence sources
+### The leakage trap
 
+1,686 sequences, 1,522 clusters. Random splits put near-duplicates on both sides of the fold
+boundary and inflate every number. **Always group by `cluster`.** `ires.validation` does this for
+you; that is the whole reason it exists.
 
-| column                                              | meaning                                                           |
-| --------------------------------------------------- | ----------------------------------------------------------------- |
-| `guid`                                              | sequence identifier                                               |
-| `sequence`                                          | RNA element, DNA alphabet                                         |
-| `length`, `cluster`                                 | length in nt; identity cluster id (**use for grouped CV splits**) |
-| `rel_mtubes`, `rel_tcell`, `rel_hepa`               | measured activity relative to PV IRES (ratio)                     |
-| `log2_mtubes`, `log2_tcell`, `log2_hepa`            | log2 of the above                                                 |
-| `active_*`                                          | 1 if `log2 > 0`                                                   |
-| `n_celltypes_active`, `n_celltypes_measured`        | summary counts                                                    |
-| `organism`, `approx_organism`, `family`, `taxonomy` | inferred annotation (should be checked)                           |
+---
 
+## How we work
 
-### Extension dataset — `Extension datasets/extension_rnaseq/`
+Most of us are working through an AI agent. That is fine — it is also why this repository is
+organised the way it is. Five agents, each seeing only its own chat, will happily re-decide the
+same question five different ways. Written decisions are what stop that.
 
-Bulk RNA-seq baseline profiles for the three cell types, as a source of cell-type descriptors.
-**Optional**: it changes nothing about the task, the benchmark or the scoring.
+**The loop:**
 
-| cell type    | submission column | GEO series | samples | material                                                       |
-| ------------ | ----------------- | ---------- | ------- | -------------------------------------------------------------- |
-| myotubes     | `rel_mtubes`      | GSE81965   | 5       | donor muscle precursor cells differentiated in vitro, 0 h       |
-| hepatocytes  | `rel_hepa`        | GSE146023  | 3       | cryopreserved primary human hepatocytes, day 4 in culture       |
-| CD8+ T cells | `rel_tcell`       | GSE245739  | 5       | primary CD8+ T cells, 5 donors, control construct, unstimulated |
+1. **Read first.** `README.md`, then `CLAUDE.md`, then any decision record touching your area.
+2. **Decide in the open.** Changing strategy? Add a decision record as `proposed` *before* writing
+   the code. Use [the template](docs/decisions/ADR-template.md).
+3. **Build on a branch.** `git checkout -b yourname/short-topic`. One owner per module — see the
+   ownership table below.
+4. **Score it, then log it.** `python scripts/run_cv.py --model yours --note "what changed"`.
+   Write up the run in `docs/experiments/` using [the template](docs/experiments/EXP-template.md).
+   A claim without a leaderboard row is not a result.
+5. **Open a pull request.** The template asks which decision you are acting under and what the
+   score did. Review flips the decision to `accepted` or `rejected`, and updates the index above.
 
-13 samples over 39,376 genes. These are NCBI's uniformly computed GEO counts — one pipeline,
-one reference, one set of row identifiers — so the three matrices concatenate directly. Rows
-are Entrez GeneIDs, columns are GSM accessions.
+**Rules that are not negotiable:**
 
-Files: per-cell-type count matrices, `counts_all_celltypes.tsv` (all 13 samples),
-`sample_metadata.tsv`, `gene_info.tsv` (GeneID to symbol) and `README_extension_rnaseq.md`,
-which covers the caveats. In short: the counts are **raw** — normalise (CPM, TMM, DESeq2 size
-factors) before comparing anything, as sequencing depth differs between the series — the
-purpose is **qualitative** (which genes are on in each cell type), not a calibrated measure of
-expression differences, and the gene symbols are a convenience mapping, not authoritative.
+- Never report a number from your own metric code. Only `ires.scoring` counts.
+- Never split without grouping on `cluster`.
+- Never edit `Data/`, `Task/` or `Submission/scoring_leaflet.pdf`.
+- Never commit model checkpoints, generated features, or big intermediate files.
+- An `accepted` decision binds you until a new record supersedes it.
+
+### Module ownership
+
+Claim a row before you start, so two agents never edit the same file.
+
+| Area | Path | Owner |
+|---|---|---|
+| Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
+| Sequence features | `src/ires/features/` | — |
+| Structure features | `src/ires/features/` | — |
+| Models | `src/ires/models/` | — |
+| Cell-type descriptors | `src/ires/celltypes/` | — |
+| External positives / negatives | `src/ires/external/` | — |
+
+---
+
+## Repository layout
+
+```
+README.md                      the spine: status, decisions, how to work here
+CLAUDE.md                      the contract every AI agent reads first
+docs/
+  decisions/                   one strategic decision per file (ADR-NNNN)
+  experiments/                 one scored run per file (EXP-NNN)
+  results/leaderboard.csv      every scored run, appended — the comparison table
+src/ires/
+  data.py                      loading organizer files
+  scoring.py                   the organizers' 75 points, implemented exactly
+  validation.py                grouped CV, fixed seed
+  baselines.py                 the bar a real model has to clear
+  features/ models/            per-area packages, see ownership table
+  celltypes/ external/
+scripts/
+  predict.py                   the deliverable inference script
+  run_cv.py                    score a model out of fold, append to leaderboard
+tests/test_scoring.py          guards the scoring code
+work/                          git-ignored: derived data, caches, drafts
+Data/ Task/ Submission/        organizer-provided, read-only
+"Extension datasets"/          organizer-provided RNA-seq, read-only
+```
+
+---
+
+## Running it
+
+```bash
+conda env create -f environment.yml
+conda activate ires-hack
+```
+
+Score a predictor out of fold (this is how you check anything):
+
+```bash
+python scripts/run_cv.py --model length_gc --note "composition only"
+```
+
+Produce a submission from a benchmark CSV that has `guid` and `sequence` but no predictions:
+
+```bash
+python scripts/predict.py --input Submission/benchmark.csv --output Submission/submission_Team.csv
+```
+
+Check that the scoring code still behaves before you trust a number from it:
+
+```bash
+pytest
+```
+
+The seed is fixed at `20260101` in `src/ires/validation.py` and used for folds and every model.
+`predict.py` validates its own output — finite, strictly positive ratios, no duplicate guids — and
+fails rather than writing a file the organizers would reject.
+
+---
 
 ## Deliverables
 
-**Warm-up (not scored).** Assembled training set: composition table (positives/negatives by
-source), a paragraph each on positive- and negative-set strategy, and distributions of length,
-GC content and secondary-structure features.
+- [ ] **Warm-up** (not scored): assembled training set — composition table, a paragraph each on
+      positive- and negative-set strategy, distributions of length, GC and structure features.
+- [ ] **Main**: `submission_[Team].csv`, this repository, `environment.yml`, fixed seed,
+      `scripts/predict.py`.
+- [ ] **Presentation** (15 pts): architecture, validation, explicit limitations and failure modes.
+- [ ] **Bonus** (optional, up to 9 pts): single-cell-type specialist trained on that cell type only.
 
-**Main problem.** The screening pipeline, plus:
+### Known limitations
 
-1. `submission_[Team].csv` — predicted relative activity per benchmark sequence and cell type, formatted according to submission template
-2. A reproducible repository — README.md, environment.yml, fixed seed, and an
-   inference script taking submission-formatted CSV (without predictions) and writing the submission format.
+Keep this list honest and current — block 5 explicitly rewards it, and an examiner will find
+anything we leave out.
 
-**Bonus (optional).** A single-cell-type specialist model trained only on that cell type's MPRA
-data, with the same deliverables.
+- Trained on one MPRA assay in three cell types; generalisation to other cell types is untested.
+- Activity in a linear bicistronic reporter is a poor predictor of activity in a circular context,
+  which is the actual application.
+- `organism` / `family` / `taxonomy` are inferred, so any taxonomy-aware feature inherits that error.
+- 1,522 clusters is small for structure-aware models; we expect high variance between folds.
+- The extension RNA-seq is 3–5 donors per cell type from three different series, raw counts — it
+  supports "which ITAFs are on", not calibrated expression differences.
 
-## Submission format
+---
 
-One row per benchmark sequence:
+## Licence and data use
 
-```
-guid,sequence,rel_mtubes,rel_tcell,rel_hepa
-```
-
-Predictions are **ratios, not logarithms**, and must be **finite and strictly positive** — every
-score is computed on their log2.
-
-## Scoring (75 automatic + 15 presentation + up to 9 bonus)
-
-With `y = log2 r`, actives `A_c = {i : y_i,c > 0}`, and `π_c` the active fraction in cell type `c`:
-
-| block                       | points               | metric                                                                                                          |
-| --------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 1. IRES prediction accuracy | 21 (7 per cell type) | `7 · clip((AUPRC_c − π_c)/(1 − π_c), 0, 1)`, all sequences ranked by the submitted value                        |
-| 2. Activity, rank           | 18 (6 per cell type) | `6 · clip(ρ_c, 0, 1)`, Spearman on true actives                                                                 |
-| 3. Activity, magnitude      | 15 (5 per cell type) | `5 · clip((R_hi_c − RMSE_c)/(R_hi_c − R_lo), 0, 1)`, log2 RMSE on true actives                                  |
-| 4. Cell-type discrimination | 21                   | `21 · clip(mean ρ_Δ, 0, 1)` over Spearman of Δlog2 across the pairs (mtubes,tcell), (mtubes,hepa), (tcell,hepa) |
-| 5. Presentation             | 15                   | 5 min: architecture, validation, explicit limitations and failure modes                                         |
-
-Constants (`Submission/scoring_leaflet.pdf`): `R_lo = 0.1247` (assay floor, 15 % RSD over n=3 replicates in log2 units), and per cell type
-
-| cell type | column | `R_hi` | `κ` |
-|---|---|---|---|
-| mtubes | `rel_mtubes` | 0.4911 | 0.8518 |
-| tcell | `rel_tcell` | 0.6976 | 1.0658 |
-| hepa | `rel_hepa` | 0.3858 | 0.6422 |
-
-`R_hi_c` is the log2 RMSE of the constant predictor `ŷ = κ_c` (mean log2 activity of training
-actives).
-
-## License / data use
-
-Organizer-provided task description, MPRA training data, benchmark template and scoring leaflet
-belong to Yuria-Pharm (YP Biotech) or corresponding rights holders and are used here for the educational purposes only. Check with the organizers before redistributing them.
+The task description, MPRA training data, benchmark template and scoring leaflet belong to
+Yuria-Pharm (YP Biotech) or the corresponding rights holders, and are used here for educational
+purposes only. Check with the organizers before redistributing them.

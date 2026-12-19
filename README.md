@@ -67,7 +67,7 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 | Who | Task | Why it is theirs | Files |
 |---|---|---|---|
 | **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
-| **Marko** | **Settle block 3 with a global-scale sweep**, then the block-1 classifier | block 3 has a free lever (see below) and is the last untouched block; block 1 holds the largest remaining automatic upside | `configs/`, `src/ires/models/structure_specialists.py` |
+| **Marko** | **Myotubes, in depth** — ρ is 0.185 there against 0.49 in the other two | it is the weakest cell type and it drags blocks 1 and 2 together; breadth across model families has stopped paying | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
 | **Andrii** | **Within-active ranking for hepatocytes and myotubes** | blocks 2 and 3 are both starved by weak ρ, and it is now the only lever left on 33 points | `src/ires/features/` (coordinate with Marko), `src/ires/celltypes/` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
@@ -75,31 +75,36 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 no ViennaRNA dependency, so it cannot fail. Upgrade once Marko confirms live folding works. Then
 review and merge `marko/structure-features`.
 
-**Marko:** all three of your first tasks are done — live folding verified, ADR-0005 reopened as
-ADR-0007 (now accepted), and the nested audit run. The audit settles the bias question: `-0.19` is
-small, and the all-8 average at `35.25` shows the gain survives with no selection at all.
+**Marko:** EXP-007 is merged and renumbered (the bonus took EXP-006). Two of the three tasks you
+queued yourself are now closed, and not in your favour — read this before picking the next thing.
 
-Next, **block 3**, and there is a fact that makes it cheap. A **global** multiplicative scale on
-log2 predictions is *exactly* invariant for blocks 1, 2 and 4 — verified against `ires.scoring`,
-and it follows from all three being rank statistics, with block 4's Δlog2 scaling uniformly. Only
-block 3 responds. So the global scale is a free one-dimensional lever: sweep it finely against
-block 3 alone, with no risk to the other 60 points and no selection-bias concern, since nothing
-else moves. Per-cell scales are *not* invariant — that is exactly why ADR-0004 rejected them, at a
-measured cost of 2.28 on block 4. Do not revisit that.
+**Block 3 is closed, so skip the scale sweep I asked you for.** `R_hi` *is* the κ-predictor's own
+RMSE, so predicting κ for everything lands exactly on the ceiling and scores exactly 0; shrinking
+toward κ approaches 0 from below and can never pass it. Measured in
+[EXP-006](docs/experiments/EXP-006-bonus-specialists.md): the lever is real — it nearly halves
+myotube RMSE, 1.127 → 0.660 — and still earns nothing. Only within-active ρ can buy block 3.
 
-Be warned that both ends of the sweep are bad, which is why this is a bounded win rather than 15
-points: shrink to zero and you get the constant-κ baseline, whose RMSE sits above `R_hi` and scores
-0; leave it wide and RMSE is 1.13 against an `R_hi` of 0.49. The optimum is in between and projects
-to roughly 2 points. **Either outcome is worth having** — you bank the points, or you close a
-15-point block with evidence, which is presentation material for Stiven either way. Write it up in
-`docs/experiments/` whichever way it falls.
+**The block-1 classifier is also closed, by your own ablation.** `cb_clf_hs` reaches accuracy
+`13.21 / 21`, the best we have seen, and gives back `4.4` on discrimination. One submitted number
+per sequence and cell type has to serve all four blocks, so block-1 ranking and block-4 magnitudes
+cannot be separated. That is a hard constraint of the scoring and you have demonstrated it. It
+retires the idea rather than deferring it — good result, write it up as one.
 
-Then the **block-1 classifier**: accuracy is `12.86 / 21` with myotube AUPRC at `0.497`, the largest
-remaining automatic upside at roughly +3. A dedicated classifier rank-blended into stage 1, not a
-replacement for it.
+So: **depth on myotubes, not breadth across model families.** ρ there is `0.185` against `0.49` in
+both other cell types, and it *fell* in EXP-007. Myotubes is the only place where both block 1
+(AUPRC `0.50`, the weakest) and block 2 are starved by the same gap, and the warm-up already found
+the structural clue — myotube actives sit in a tight `618–820 nt` band against `327–949` overall,
+which nothing in the feature set currently encodes directly. Length-conditioned or
+band-relative structure features are the obvious attack.
 
-Your EXP-005 item 3 — folding dinucleotide-shuffled sequences to see whether structure moves the
-hepatocyte delta off `+0.014` — stays open and is still yours, but behind both of the above.
+Two reasons to stop widening the model search: your last two experiments returned `+1.57` and then
+`+0.06` (`p = 0.54`), and the stage-2 candidate pool has grown from 8 to about 15, all compared on
+the same out-of-fold predictions. The nested audit bounded that bias at `-0.19` with 8 candidates;
+it grows with the count.
+
+Two small asks: make `_gbm` warn once when it falls back off lightgbm instead of staying silent —
+that silence cost me a bad verification today — and your EXP-005 item 3 (folding shuffled sequences
+to test the hepatocyte delta) is still yours, behind myotubes.
 
 **Andrii:** the bonus is done (EXP-006), so take the problem it exposed instead. Block 3 cannot be
 bought with calibration — `R_hi` *is* the κ-predictor's RMSE, so shrinking toward κ approaches 0
@@ -144,7 +149,8 @@ Claim a row before you start, so two agents never edit the same file.
 |---|---|
 | Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~59 |
 | Bonus specialists | done — **1.89 / 3.58 / 3.47 of 9** for mtubes / tcell / hepa ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)); the organizers pick the cell type |
-| Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77, reproduced at 35.73 — run-to-run noise. Honest figure under nested stage-2 selection: **35.58** |
+| Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
+| Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
 | Open decisions | none — all seven accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |

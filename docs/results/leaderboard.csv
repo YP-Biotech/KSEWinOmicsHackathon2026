@@ -4,3 +4,4 @@ date,model,commit,total,discrimination,auprc_mtubes,auprc_tcell,auprc_hepa,rho_m
 2026-12-19,two_stage,489d655,34.099,15.3642,0.4919,0.7395,0.8496,0.1135,0.4509,0.5022,0.9925,1.0727,0.3986,5,20260101,"Andris two-stage; blend params tuned on full OOF, so ~+0.4 optimistic (EXP-002)"
 2026-12-19,two_stage_cw,4d38016,34.1595,15.4391,0.4859,0.7434,0.85,0.0923,0.4583,0.5152,0.9908,1.0732,0.3962,5,20260101,EXP-003: kNN training feature hides cluster-mates (ADR-0005)
 2026-12-19,two_stage_struct,0e4539b,35.7721,15.761,0.5016,0.7672,0.8671,0.1955,0.4784,0.5068,1.1309,1.2332,0.4007,5,20260101,"EXP-005: 61 ViennaRNA structure + ITAF features, per-cell specialists, frozen gate stats"
+2026-12-19,two_stage_struct_xgb,0e4539b,35.8704,15.7184,0.5027,0.7773,0.8676,0.1853,0.4927,0.5093,1.1288,1.2317,0.4009,5,20260101,EXP-006: raw-scale Stage 1 + XGBoost MSE/MAE Stage 2 specialists

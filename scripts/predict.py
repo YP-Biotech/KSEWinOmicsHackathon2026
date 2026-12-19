@@ -24,6 +24,7 @@ from ires.baselines import BASELINES  # noqa: E402
 from ires.data import load_benchmark, load_train  # noqa: E402
 from ires.models import two_stage, two_stage_cw, two_stage_struct  # noqa: E402
 from ires.models.specialist import SPECIALISTS  # noqa: E402
+from ires.models.structure_specialists import HAS_LGBM  # noqa: E402
 from ires.scoring import CELL_TYPES, validate_submission  # noqa: E402
 from ires.validation import SEED  # noqa: E402
 
@@ -54,11 +55,33 @@ def main(argv: list[str] | None = None) -> int:
                         help="where to write the completed submission")
     parser.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS),
                         help=f"which predictor to run (default: {DEFAULT_MODEL})")
+    parser.add_argument(
+        "--allow-fallback",
+        action="store_true",
+        help="produce a file even if an optional booster is missing (NOT for submission)",
+    )
     parser.add_argument("--train", type=Path, default=None,
                         help="override the training TSV")
     args = parser.parse_args(argv)
 
     train = load_train(args.train) if args.train else load_train()
+    # A missing booster does not raise -- structure_specialists.py substitutes
+    # HistGradientBoosting and carries on, so the file you get is a DIFFERENT
+    # model from the one that was measured, with no sign that anything changed.
+    # That has already fooled one reviewer of this repository (EXP-007), so a
+    # submission is refused rather than silently downgraded.
+    needs_boosters = args.model.startswith(("two_stage_struct", "specialist_"))
+    if needs_boosters and not HAS_LGBM and not args.allow_fallback:
+        print(
+            f"refusing to write a submission: {args.model} expects lightgbm, which is not "
+            "installed, so it would silently run HistGradientBoosting instead and score "
+            "differently from every number recorded for it.\n"
+            "  fix:     pip install lightgbm xgboost   (or build environment.yml)\n"
+            "  anyway:  pass --allow-fallback, and do not submit the result",
+            file=sys.stderr,
+        )
+        return 2
+
     benchmark = load_benchmark(args.input)
     print(f"seed {SEED} | model {args.model} | "
           f"train {len(train)} rows | benchmark {len(benchmark)} rows",

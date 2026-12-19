@@ -98,3 +98,45 @@ def test_end_to_end_produces_a_valid_submission(benchmark: Path, tmp_path: Path)
     validate_submission(source, written)
     assert list(written.columns) == ["guid", "sequence", *(f"rel_{c}" for c in CELL_TYPES)]
     assert len(written) == len(source)
+
+
+def test_a_missing_booster_blocks_a_submission(benchmark: Path, tmp_path: Path) -> None:
+    """The silent-fallback guard.
+
+    `structure_specialists` substitutes HistGradientBoosting when lightgbm is
+    absent and says nothing, so the file would be a different model from the
+    one measured. It fooled a reviewer here once (EXP-007); now it refuses.
+    """
+    import predict
+
+    out = tmp_path / "should_not_exist.csv"
+    monkeypatched = predict.HAS_LGBM
+    predict.HAS_LGBM = False
+    try:
+        code = predict.main(
+            ["--input", str(benchmark), "--output", str(out), "--model", "two_stage_struct"]
+        )
+    finally:
+        predict.HAS_LGBM = monkeypatched
+
+    assert code == 2
+    assert not out.exists(), "refused runs must not leave a half-written file"
+
+
+def test_the_fallback_guard_spares_models_that_do_not_need_boosters(
+    benchmark: Path, tmp_path: Path
+) -> None:
+    """length_gc is pure scikit-learn, so the guard must not block it."""
+    import predict
+
+    out = tmp_path / "baseline.csv"
+    monkeypatched = predict.HAS_LGBM
+    predict.HAS_LGBM = False
+    try:
+        code = predict.main(
+            ["--input", str(benchmark), "--output", str(out), "--model", "length_gc"]
+        )
+    finally:
+        predict.HAS_LGBM = monkeypatched
+
+    assert code == 0 and out.exists()

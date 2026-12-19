@@ -12,9 +12,18 @@ dependencies:
   - seaborn=0.13
   - biopython=1.84
   - jupyterlab=4.2
-  # RNA secondary structure. ViennaRNA is the one with a Python binding;
-  # pin it before anyone builds structure features, so folds are reproducible.
-  - viennarna=2.6
+  # RNA secondary structure. ViennaRNA is the one with a Python binding.
+  # Pinned to the version the structure features were actually folded with --
+  # a different minor version can fold differently, which silently changes
+  # every structure feature and so every prediction. Do not bump it without
+  # rebuilding work/structure_features.csv and re-running the CV.
+  - viennarna=2.8
+  # Gradient boosters. These are NOT optional: structure_specialists.py falls
+  # back to HistGradientBoosting when lightgbm or xgboost is absent, which
+  # silently substitutes a different algorithm and a different score. It fooled
+  # a reviewer on this repository once already -- see EXP-007.
+  - lightgbm=4.7
+  - xgboost=3.4
   - pip
   - pip:
       - -e .

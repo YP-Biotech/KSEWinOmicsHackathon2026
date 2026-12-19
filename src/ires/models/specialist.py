@@ -63,7 +63,13 @@ def training_rows(train: pd.DataFrame, cell: str) -> pd.DataFrame:
 
 
 def load_scales() -> dict[str, float]:
-    """Per-cell output scales, or the shared default where none has been fitted."""
+    """Per-cell output scales, or the shared default where none has been fitted.
+
+    No config ships, deliberately. When one existed, a caller that passed no
+    scale silently got whatever the file held, and an analysis that believed it
+    was measuring the default was measuring the stored value instead -- which
+    inverted a conclusion in EXP-006. If you write one, say so in the record.
+    """
     if CONFIG_PATH.exists():
         stored = json.loads(CONFIG_PATH.read_text()).get("scales", {})
     else:

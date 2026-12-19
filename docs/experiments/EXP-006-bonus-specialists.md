@@ -49,15 +49,20 @@ has ever seen another cell type's measurements.
 
 ### Fitted scales, and why they earn nothing
 
-| Cell | fitted scale | RMSE on actives | → fitted | `R_hi` | block 3 |
-|---|---:|---:|---:|---:|---:|
-| `mtubes` | 0.2372 | 0.6605 | 0.6604 | 0.4911 | 0.00 |
-| `tcell` | 0.2587 | 0.7610 | 0.7610 | 0.6976 | 0.00 |
-| `hepa` | 0.2551 | 0.4006 | 0.4005 | 0.3858 | 0.00 |
-
-**The lever does not exist.** All three fitted scales land within 6 % of the shared default of 0.25,
-and RMSE moves in the fourth decimal. The default was already optimal for every cell type, and
-block 3 still reads 0 everywhere, for a reason that closes the question rather than deferring it.
+> **This table was wrong twice. See [EXP-008](EXP-008-headroom.md) for the figures to trust** — it
+> measures the same thing through `scripts/run_cv.py`, which never reads a stored config.
+>
+> The authoritative numbers, at the shipped calibration: RMSE 1.1279 / 1.2308 / 0.4013 against
+> ceilings of 0.4911 / 0.6976 / 0.3858. Shrinking by any global factor bottoms out at 0.6634 /
+> 0.7600 and makes hepatocytes worse, so **no factor crosses any ceiling and block 3 stays 0.00**.
+> What does score is a per-cell **intercept**, worth **+0.14**, which pure scaling never touches.
+>
+> Why this record got it wrong: `specialist()` reads `configs/bonus_config.json` when no scale is
+> passed, so the line labelled "default scale 0.250" was silently applying whatever that file held.
+> The first run wrote tiny scales into it; the re-measurement then read them back and reported the
+> already-shrunk prediction as the default, which made the lever look absent. The *first* version of
+> this table was closer to right, and my correction of it moved in the wrong direction. The config
+> has been deleted and the mechanism left inert.
 
 **`R_hi` is the κ-predictor's own RMSE.** So predicting κ for every sequence lands RMSE *exactly* on
 `R_hi`, scoring exactly 0. Shrinking toward κ therefore approaches 0 from below and can never pass
@@ -65,21 +70,22 @@ it. Scaling cannot buy block 3 — only within-active ρ can — and here there 
 take up, because the calibration ADR-0004 already chose sits at the RMSE optimum for all three cell
 types.
 
-> **Correction, 2026-12-19.** The first version of this record reported fitted scales of 0.0096,
-> 0.0229 and 0.2457, and claimed the lever "nearly halves myotube RMSE, 1.127 → 0.660". Both were
-> artifacts: `lightgbm` was not installed, so `structure_specialists.py` silently substituted
-> `HistGradientBoostingRegressor`, whose predictions are far more dispersed and therefore do want
-> heavy shrinking. With the real estimator there is nothing to shrink. The conclusion is unchanged
-> and in fact stronger, since it no longer rests on a lever at all; the bonus totals moved by less
-> than 0.1. `configs/bonus_config.json` has been rewritten -- the old scales would have shrunk
-> myotube predictions to near-constant. See EXP-007 for the dependency fix.
+> **Correction history, 2026-12-19.** This record's scale table was published wrong, "corrected"
+> wrong, and is now withdrawn in favour of [EXP-008](EXP-008-headroom.md). First it reported scales
+> fitted against the `HistGradientBoosting` fallback (no `lightgbm` installed — see EXP-007). Then
+> the re-measurement read those scales back out of `configs/bonus_config.json` and mislabelled the
+> result as the default, which inverted the conclusion. Measured cleanly, shrinking cannot score
+> block 3 and a per-cell intercept can, by +0.14.
+>
+> **The bonus totals in the table above are unaffected throughout**, because accuracy and rank are
+> scale-invariant and magnitude was 0 in every variant. Only the scale table was ever in doubt.
 
 That also reproduces the earlier projection by an independent route: with best achievable
 `RMSE ≈ sd·√(1−ρ²)` and `sd ≈ R_hi`, hepatocytes at ρ = 0.492 project to about 0.9 of 5 points, and
 the block as a whole to about 1.9 of 15.
 
-Hepatocytes come closest to scoring: RMSE 0.4006 misses the ceiling of 0.3858 by only 0.015. That
-gap is the entire remaining opportunity in block 3, and it needs better ρ, not better calibration.
+Hepatocytes come closest on RMSE, but T cells turn out to be the pair that actually crosses a
+ceiling once the intercept is freed. See EXP-008.
 
 ## Limitations
 
@@ -104,9 +110,9 @@ gap is the entire remaining opportunity in block 3, and it needs better ρ, not 
   rescaled, and we capture about 40 % of those. The ordering in ADR-0006 does not change —
   presentation at 15 is still the best return, and the bonus is still nearly free — but the total
   realistic target drops from ~63 to ~59.
-- **The block-3 scale sweep is cancelled, not deprioritised.** The default calibration is already at
-  the RMSE optimum for all three cell types; there is no sweep to run. Block 3 is closed until
-  within-active ρ improves.
+- **The block-3 scale sweep has been run** — see [EXP-008](EXP-008-headroom.md). No global factor
+  crosses any ceiling, but a per-cell intercept is worth +0.14 and costs nothing. That is the whole
+  of block 3 until within-active ρ improves.
 
 
 ---

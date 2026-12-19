@@ -181,7 +181,8 @@ Claim a row before you start, so two agents never edit the same file.
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
 | Open decisions | none — all seven accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
-| Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
+| Biggest reachable gain | **block 4's myotube/T-cell pair: ρ 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth +2.89** ([EXP-008](docs/experiments/EXP-008-headroom.md)) |
+| Cheapest gain | a per-cell intercept, +0.14, free — and hepatocyte AUPRC, worth twice myotube AUPRC per unit because π is 0.56 there |
 | Known blind spot | the hepatocyte head is reading composition only ([EXP-004](docs/experiments/EXP-004-negative-set-controls.md)) |
 | Warm-up deliverable | done — [docs/warmup.md](docs/warmup.md), regenerate with `scripts/warmup_report.py` |
 | Submission file | not produced |

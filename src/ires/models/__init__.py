@@ -7,7 +7,8 @@ on submission day.
 
 from __future__ import annotations
 
+from .structure_specialists import predict_fn as two_stage_struct
 from .two_stage import predict_fn as two_stage
 from .two_stage import predict_fn_clustered as two_stage_cw
 
-__all__ = ["two_stage", "two_stage_cw"]
+__all__ = ["two_stage", "two_stage_cw", "two_stage_struct"]

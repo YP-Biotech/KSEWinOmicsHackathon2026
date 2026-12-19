@@ -69,7 +69,7 @@ Claim a row before you start, so two agents never edit the same file.
 | Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
 | Two-stage model | `src/ires/models/two_stage.py` | Andris |
 | Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
-| Structure features | `src/ires/features/` | — |
+| Structure features | `src/ires/features/structure.py` | Marko |
 | Cell-type descriptors | `src/ires/celltypes/` | — |
 | Negative-set controls | `src/ires/external/negatives.py` | Ivan |
 | External positives (IRESite, Rfam) | `src/ires/external/` | — **unsourced** |
@@ -80,7 +80,7 @@ Claim a row before you start, so two agents never edit the same file.
 
 | | |
 |---|---|
-| Best out-of-fold score | **34.16 / 75** (`two_stage_cw`, [EXP-003](docs/experiments/EXP-003-homology.md)); honest estimate 34.4 ± 0.6 under nested tuning |
+| Best out-of-fold score | **35.77 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.34 ± 1.25 |
 | Open decisions | none — all five accepted |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
 | Known blind spot | the hepatocyte head is reading composition only ([EXP-004](docs/experiments/EXP-004-negative-set-controls.md)) |

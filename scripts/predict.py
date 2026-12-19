@@ -22,7 +22,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from ires.baselines import BASELINES  # noqa: E402
 from ires.data import load_benchmark, load_train  # noqa: E402
-from ires.models import two_stage, two_stage_cw, two_stage_struct  # noqa: E402
+from ires.models import (  # noqa: E402
+    two_stage,
+    two_stage_cw,
+    two_stage_struct,
+    two_stage_struct_xgb,
+)
 from ires.scoring import CELL_TYPES, check_predictions  # noqa: E402
 from ires.validation import SEED  # noqa: E402
 
@@ -32,6 +37,7 @@ MODELS = dict(BASELINES) | {
     "two_stage": two_stage,
     "two_stage_cw": two_stage_cw,
     "two_stage_struct": two_stage_struct,
+    "two_stage_struct_xgb": two_stage_struct_xgb,
 }
 
 DEFAULT_MODEL = "two_stage"

@@ -117,8 +117,8 @@ Claim a row before you start, so two agents never edit the same file.
 
 | | |
 |---|---|
-| Score so far | **35.8 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
-| Best out-of-fold score | **35.77 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.34 ± 1.25 |
+| Score so far | **35.9 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
+| Best out-of-fold score | **35.87 / 75** (`two_stage_struct_xgb`, [EXP-006](docs/experiments/EXP-006-xgboost-mae-stage2.md)); per-fold mean 36.37 ± 1.07 |
 | Open decisions | ADR-0007 (proposed: reopen ADR-0005 `mtubes` trigger) |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |

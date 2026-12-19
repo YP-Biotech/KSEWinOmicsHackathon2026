@@ -17,6 +17,7 @@ Key design choices (each measured against `ires.scoring.score` on grouped CV):
 from __future__ import annotations
 
 import warnings
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -34,6 +35,13 @@ try:
     HAS_LGBM = True
 except ImportError:
     HAS_LGBM = False
+
+try:
+    from xgboost import XGBRegressor
+
+    HAS_XGB = True
+except ImportError:
+    HAS_XGB = False
 
 # Fixed, zero-tuning gate defaults (scored on 5-fold grouped CV; see EXP-005).
 GATE_ALPHA = 0.75
@@ -90,6 +98,19 @@ def _et_s2():
     )
 
 
+def _xgb_s2(mae: bool = False):
+    if HAS_XGB:
+        kwargs = dict(
+            n_estimators=300, learning_rate=0.04, max_depth=3,
+            min_child_weight=8, subsample=0.8, colsample_bytree=0.7,
+            reg_lambda=3.0, random_state=SEED, n_jobs=-1, verbosity=0,
+        )
+        if mae:
+            kwargs["objective"] = "reg:absoluteerror"
+        return XGBRegressor(**kwargs)
+    return _hgb_s2()
+
+
 def _fit_gate_stats(
     p1_ref: np.ndarray, p2_ref: np.ndarray, q: float = GATE_Q, width: float = GATE_WIDTH
 ) -> tuple[float, float, float]:
@@ -117,6 +138,7 @@ def predict_fn(
     width: float = GATE_WIDTH,
     scale: float = GLOBAL_SCALE,
     use_structure: bool = True,
+    use_xgb: bool = False,
 ) -> pd.DataFrame:
     """Fit per-cell two-stage structure specialists on `train`, predict `test` ratios."""
     warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
@@ -176,7 +198,37 @@ def predict_fn(
 
         # Stage 2 per-cell specialists (trained on true actives only).
         specs: list[tuple[np.ndarray, np.ndarray]] = []
-        if cell == "mtubes":
+        if use_xgb:
+            if cell == "mtubes":
+                m_a = _lgbm_s2().fit(x_kmer_tr[act], y[act])
+                m_b = _et_s2().fit(x_ks_tr[act], y[act])
+                m_c = _xgb_s2(mae=False).fit(x_kmer_tr[act], y[act])
+                kn2_tr, _ = knn_transfer(k5_tr, k5_tr[act], y[act], k=5)
+                kn2_te, _ = knn_transfer(k5_te, k5_tr[act], y[act], k=5)
+                specs.append((m_a.predict(x_kmer_tr), m_a.predict(x_kmer_te)))
+                specs.append((m_b.predict(x_ks_tr), m_b.predict(x_ks_te)))
+                specs.append((m_c.predict(x_kmer_tr), m_c.predict(x_kmer_te)))
+                specs.append((
+                    np.where(np.isnan(kn2_tr), mu2, kn2_tr),
+                    np.where(np.isnan(kn2_te), mu2, kn2_te),
+                ))
+            elif cell == "tcell":
+                m_a = _xgb_s2(mae=False).fit(x_hs_tr[act], y[act])
+                m_b = _xgb_s2(mae=True).fit(x_hs_tr[act], y[act])
+                m_c = _hgb_s2().fit(x_hs_tr[act], y[act])
+                specs.append((m_a.predict(x_hs_tr), m_a.predict(x_hs_te)))
+                specs.append((m_b.predict(x_hs_tr), m_b.predict(x_hs_te)))
+                specs.append((m_c.predict(x_hs_tr), m_c.predict(x_hs_te)))
+            else:
+                m_a = _xgb_s2(mae=True).fit(x_ks_tr[act], y[act])
+                m_b = _xgb_s2(mae=True).fit(x_kmer_tr[act], y[act])
+                m_c = _hgb_s2().fit(x_ks_tr[act], y[act])
+                m_d = _lgbm_s2().fit(x_ks_tr[act], y[act])
+                specs.append((m_a.predict(x_ks_tr), m_a.predict(x_ks_te)))
+                specs.append((m_b.predict(x_kmer_tr), m_b.predict(x_kmer_te)))
+                specs.append((m_c.predict(x_ks_tr), m_c.predict(x_ks_te)))
+                specs.append((m_d.predict(x_ks_tr), m_d.predict(x_ks_te)))
+        elif cell == "mtubes":
             m_a = _lgbm_s2().fit(x_kmer_tr[act], y[act])
             m_b = _et_s2().fit(x_ks_tr[act], y[act])
             kn2_tr, _ = knn_transfer(k5_tr, k5_tr[act], y[act], k=5)
@@ -225,3 +277,7 @@ def predict_fn(
         ratio = np.where(np.isfinite(ratio), ratio, 2.0 ** KAPPA[cell])
         out[f"rel_{cell}"] = np.clip(ratio, 1e-6, None)
     return pd.DataFrame(out)
+
+
+#: Same raw-scale Stage 1 + frozen gate, adding XGBoost MSE/MAE Stage 2 specialists (EXP-006).
+predict_fn_xgb = partial(predict_fn, use_xgb=True)

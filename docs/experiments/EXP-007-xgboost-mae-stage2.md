@@ -57,6 +57,13 @@ Per-cell breakdown:
 3. **CatBoost** was solid (`0.4235` mean Stage 2 `ρ`, best standalone Stage 1 classifier accuracy `13.21`), but ~10× slower on CPU than `XGBoost`/`LightGBM` and omitted from `two_stage_struct_xgb`.
 4. Note for packaging: `two_stage_struct_xgb` gracefully falls back to `HGB` if `xgboost` is not installed, so add `xgboost` (and `lightgbm`) to `environment.yml` when promoting to default submission.
 
+## Negative result: TabNet on Stage 2 (`ires-l4` GPU)
+Benchmarked `TabNetRegressor` (`n_d=8, n_a=8, n_steps=3`, internal 85/15 early stopping, same 5-fold cluster CV, `SEED = 20260101`):
+- `tabnet_struct` (72 dims): `mtubes 0.1472`, `tcell 0.1776`, `hepa 0.1942` (mean **`0.1730`**)
+- `tabnet_kmer` (351 dims): `mtubes 0.0850`, `tcell 0.1512`, `hepa 0.1159` (mean **`0.1174`**)
+- `tabnet_ks` (412 dims): `mtubes 0.0927`, `tcell 0.0878`, `hepa 0.1327` (mean **`0.1044`**)
+
+At `~140–200` actives per training fold, shallow regularized GBDTs (`XGBoost MAE 0.4413`, `LightGBM 0.4366`) decisively beat TabNet; not added to the pipeline.
 
 ---
 

@@ -222,7 +222,7 @@ Claim a row before you start, so two agents never edit the same file.
 | Bonus (hepatocytes) | **~3.6 / 9, unconditional.** Organizers named `hepa` and score it from the main submission's `rel_hepa` column if no specialist beats it — ours does not ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)). Ship no separate artefact |
 | Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
-| Open decisions | none — all eight accepted |
+| Open decisions | none — all ten accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Biggest reachable gain | **block 4's myotube/T-cell pair: ρ 0.514 against 0.845 and 0.886 for the hepatocyte pairs, worth +2.89** ([EXP-008](docs/experiments/EXP-008-headroom.md)) |
 | Cheapest gain | a per-cell intercept, +0.14, free — and hepatocyte AUPRC, worth twice myotube AUPRC per unit because π is 0.56 there |
@@ -249,6 +249,8 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0006](docs/decisions/ADR-0006-effort-allocation.md) | Where we spend the remaining time | **accepted** | Ivan | submission first, then presentation (15 pts) and bonus (9 pts); block 3 is a mirage worth ~2 |
 | [0007](docs/decisions/ADR-0007-reopen-adr0005-mtubes.md) | Reopen ADR-0005 on myotubes | **accepted** | Marko | learned stage 2 beat the 0.263 trigger; keep `knn_k5` in the ensemble, keep MMseqs2/BLAST deferred |
 | [0008](docs/decisions/ADR-0008-itaf-expression-features.md) | ITAF expression features | **accepted** | Ivan / Andrii | reverses ADR-0006 on the extension dataset: block 4's gap needs cell-type-specific inputs, which sequence-only features cannot give |
+| [0009](docs/decisions/ADR-0009-learned-sequence-representation.md) | Learned sequence representation (1D CNN) | **accepted** | Andris | pre-registered bar, rule fired, CNN rejected at 20.29/75; `torch` stays out of `environment.yml` |
+| [0010](docs/decisions/ADR-0010-block4-pins-the-value-scale.md) | Block 4 pins the value scale | **accepted** | Andris | reparameterisation closed as a family: five attempts, block 4 charged for every gain |
 
 ---
 

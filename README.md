@@ -189,6 +189,10 @@ One caution before uploading anything: the sequences are Yuria-Pharm's and the l
 check before redistributing them, so prefer a machine you control, and keep `Data/` out of anything
 public.
 
+A worked example is in [`notebooks/colab_nt_finetune.ipynb`](notebooks/colab_nt_finetune.ipynb):
+fine-tuning a nucleotide language model on an A100, wired to these folds and emitting that CSV. It
+gates on fold 0 against a constant predictor before spending an hour on the other four.
+
 ### Module ownership
 
 Claim a row before you start, so two agents never edit the same file.

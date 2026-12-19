@@ -156,6 +156,7 @@ def predict_fn(
     scale: float = GLOBAL_SCALE,
     use_structure: bool = True,
     use_xgb: bool = False,
+    cross_cell_w: float = 0.0,
     cells: tuple[str, ...] = CELL_TYPES,
 ) -> pd.DataFrame:
     """Fit per-cell two-stage structure specialists on `train`, predict `test` ratios."""
@@ -181,7 +182,18 @@ def predict_fn(
         x_ks_tr, x_ks_te = x_kmer_tr, x_kmer_te
 
     log2_pred: dict[str, np.ndarray] = {}
-    for cell in cells:
+    tcell_s2_tr: np.ndarray | None = None
+    tcell_s2_te: np.ndarray | None = None
+
+    # Fit tcell before mtubes when cross-cell stacking is enabled (main task only).
+    use_cc = cross_cell_w > 0.0 and "mtubes" in cells and "tcell" in cells
+    order = (
+        tuple([c for c in ("tcell", "mtubes", "hepa") if c in cells])
+        if use_cc
+        else cells
+    )
+
+    for cell in order:
         y = train[f"log2_{cell}"].to_numpy(dtype=float)
         ok = ~np.isnan(y)
         act = ok & (y > 0)
@@ -278,8 +290,20 @@ def predict_fn(
             mu_s, sd_s = float(np.nanmean(tr_pred)), float(np.nanstd(tr_pred))
             z_tr_parts.append(_z(tr_pred, mu_s, sd_s))
             z_te_parts.append(_z(te_pred, mu_s, sd_s))
-        p2_tr = mu2 + np.mean(z_tr_parts, axis=0) * sd2
-        p2_te = mu2 + np.mean(z_te_parts, axis=0) * sd2
+        z2_tr = np.mean(z_tr_parts, axis=0)
+        z2_te = np.mean(z_te_parts, axis=0)
+
+        if use_cc and cell == "tcell":
+            tcell_s2_tr, tcell_s2_te = z2_tr, z2_te
+
+        if use_cc and cell == "mtubes":
+            # Blend with tcell Stage 2 (mtubes <-> tcell r=0.744; main task only).
+            assert tcell_s2_tr is not None and tcell_s2_te is not None
+            z2_tr = (1.0 - cross_cell_w) * z2_tr + cross_cell_w * tcell_s2_tr
+            z2_te = (1.0 - cross_cell_w) * z2_te + cross_cell_w * tcell_s2_te
+
+        p2_tr = mu2 + z2_tr * sd2
+        p2_te = mu2 + z2_te * sd2
 
         gate_stats = _fit_gate_stats(p1_tr, p2_tr, q=q, width=width)
         blended_tr = _apply_gate(p1_tr, p2_tr, alpha, gate_stats)
@@ -297,5 +321,9 @@ def predict_fn(
     return pd.DataFrame(out)
 
 
-#: Same raw-scale Stage 1 + frozen gate, adding XGBoost MSE/MAE Stage 2 specialists (EXP-006).
+#: Same raw-scale Stage 1 + frozen gate, adding XGBoost MSE/MAE Stage 2 specialists (EXP-007).
 predict_fn_xgb = partial(predict_fn, use_xgb=True)
+
+#: Main-task only: blends tcell Stage 2 (w=0.25) into mtubes Stage 2 (EXP-009).
+#: Never used for the single-cell bonus `specialist_mtubes`.
+predict_fn_cc = partial(predict_fn, cross_cell_w=0.25)

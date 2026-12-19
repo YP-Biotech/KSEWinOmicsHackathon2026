@@ -151,6 +151,7 @@ Claim a row before you start, so two agents never edit the same file.
 | Bonus specialists | done — **1.84 / 3.59 / 3.54 of 9** for mtubes / tcell / hepa ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)); the organizers pick the cell type |
 | Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
+| Latest experiment | `two_stage_struct_cc` ([EXP-009](docs/experiments/EXP-009-cross-cell-and-negatives.md)): **35.89 / 75** (`36.52 ± 1.34` fold mean; `mtubes` AUPRC `0.5016 → 0.5164`, Acc `13.04`, Disc `15.82`); main task only |
 | Open decisions | none — all seven accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |

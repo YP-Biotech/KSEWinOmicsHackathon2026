@@ -26,6 +26,7 @@ from ires.models import (  # noqa: E402
     two_stage,
     two_stage_cw,
     two_stage_struct,
+    two_stage_struct_cc,
     two_stage_struct_xgb,
 )
 from ires.models.specialist import SPECIALISTS  # noqa: E402
@@ -42,6 +43,7 @@ MODELS = (
         "two_stage_cw": two_stage_cw,
         "two_stage_struct": two_stage_struct,
         "two_stage_struct_xgb": two_stage_struct_xgb,
+        "two_stage_struct_cc": two_stage_struct_cc,
     }
     #: Bonus task: one model per cell type, each trained on that cell type's
     #: MPRA data alone. Only `rel_<that cell>` is meaningful in the output --

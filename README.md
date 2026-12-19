@@ -117,8 +117,8 @@ Claim a row before you start, so two agents never edit the same file.
 
 | | |
 |---|---|
-| Score so far | **34.2 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
-| Best out-of-fold score | **34.16 / 75** (`two_stage_cw`, [EXP-003](docs/experiments/EXP-003-homology.md)); honest estimate 34.4 ± 0.6 under nested tuning |
+| Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
+| Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77; independently reproduced at 35.73, which is run-to-run noise |
 | Open decisions | none — all six accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |

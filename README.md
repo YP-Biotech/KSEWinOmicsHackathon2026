@@ -155,6 +155,40 @@ A null result is a real possibility on 13 samples, and it is still worth having:
 by less than `+0.05`, block 4 is closed at ~15.7 for this competition and we say so. Either way you
 produce the first honest answer to *why* an IRES is cell-type-specific, which Stiven can use.
 
+### Running something outside this repo (Colab, a GPU box, a cluster)
+
+Bring back **out-of-fold predictions**, not a trained model. Anything else cannot be compared with
+what is already measured here, and cannot be blended without a refit.
+
+```bash
+python scripts/export_folds.py      # writes work/folds.csv -- guid,fold only
+```
+
+Use those folds exactly. A fresh split leaks near-duplicates across the boundary — 1,686 sequences
+fall into 1,522 identity clusters (ADR-0001) — and a number from a re-split is not comparable with
+anything in the leaderboard. `work/folds.csv` carries no sequences and no measurements, so it
+travels safely.
+
+Then produce one CSV, one row per training guid, in the training file's order:
+
+```
+guid,oof_log2_mtubes,oof_log2_tcell,oof_log2_hepa
+```
+
+holding the prediction made for each row **while it was held out** (train on folds ≠ f, predict
+fold f, repeat), as log2 of the ratio. Save it as `work/oof_<name>.csv` and:
+
+```bash
+python scripts/analyze_blend.py --base two_stage_struct_xgb --other <name>
+```
+
+scores it and sweeps a blend against the current model in seconds, no refitting. If it adds nothing
+you have lost minutes rather than an afternoon.
+
+One caution before uploading anything: the sequences are Yuria-Pharm's and the licence asks us to
+check before redistributing them, so prefer a machine you control, and keep `Data/` out of anything
+public.
+
 ### Module ownership
 
 Claim a row before you start, so two agents never edit the same file.

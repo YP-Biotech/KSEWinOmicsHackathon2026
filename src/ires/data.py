@@ -58,6 +58,20 @@ def load_benchmark(path: Path | str) -> pd.DataFrame:
             f"{len(odd)} sequence(s) contain characters outside ACGTUN, e.g. {bad}"
         )
 
+    # Normalise the alphabet before anything downstream sees it. `VALID_BASES`
+    # accepts U, but every feature builder counts over ACGT: a U-containing
+    # k-mer is silently skipped rather than counted, so an RNA-alphabet
+    # benchmark validates cleanly, predicts, and writes a plausible-looking
+    # submission whose ranking correlates only ~0.74 with the right one. Blocks
+    # 1, 2 and 4 are all rank statistics, so that is most of the score, lost
+    # with nothing raised. Case is normalised here for the same reason.
+    normalised = sequences.str.replace("U", "T", regex=False)
+    rna_rows = int((normalised != sequences).sum())
+    if rna_rows:
+        print(f"note: mapped U->T in {rna_rows} RNA-alphabet sequence(s) in {path}",
+              file=sys.stderr)
+    usable = usable.assign(sequence=normalised)
+
     dropped = len(frame) - len(usable)
     if dropped:
         print(f"note: ignored {dropped} blank row(s) in {path}", file=sys.stderr)

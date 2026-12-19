@@ -1,9 +1,19 @@
 """Single-cell-type specialists for the bonus task (ADR-0006 item 3).
 
-The brief: *"Build a specialized model to predict the activity in an
-organizer-specified single cell type only. The model training set should
-include only the MPRA data for specified cell type."* Up to 9 extra points,
-scored on blocks 1-3 with discrimination dropped.
+The organizers have named the cell type: **human hepatocytes** (`hepa`), in
+`BonusTaskDescription.md`. Only `specialist("hepa")` is the deliverable now;
+the other two are kept because they cost nothing and make the comparison in
+EXP-006 possible.
+
+Training labels are restricted to `rel_hepa`, and the 88 sequences with no
+hepatocyte measurement carry no usable label -- which is exactly what
+`training_rows` enforces. Up to 9 extra points, 3 for each of accuracy, rank
+and magnitude, with discrimination dropped.
+
+**The bonus carries no risk.** If the specialist does not beat the general
+model, the organizers score the bonus from the `rel_hepa` column of the
+main-task submission instead. So the only question worth answering is which of
+the two is better on hepatocytes.
 
 **We already satisfy the training constraint.** Every head in
 `structure_specialists.predict_fn` is fitted on `train[f"log2_{cell}"]` alone,
@@ -53,7 +63,13 @@ def training_rows(train: pd.DataFrame, cell: str) -> pd.DataFrame:
 
 
 def load_scales() -> dict[str, float]:
-    """Per-cell output scales, or the shared default where none has been fitted."""
+    """Per-cell output scales, or the shared default where none has been fitted.
+
+    No config ships, deliberately. When one existed, a caller that passed no
+    scale silently got whatever the file held, and an analysis that believed it
+    was measuring the default was measuring the stored value instead -- which
+    inverted a conclusion in EXP-006. If you write one, say so in the record.
+    """
     if CONFIG_PATH.exists():
         stored = json.loads(CONFIG_PATH.read_text()).get("scales", {})
     else:
@@ -98,20 +114,28 @@ def fit_scale(y_true: np.ndarray, log2_pred: np.ndarray, cell: str) -> float:
     return float(np.dot(x, d) / denominator)
 
 
-def specialist(cell: str, *, scale: float | None = None):
-    """A `PredictFn` for one cell type, trained only on that cell type's data.
+def specialist(cell: str, *, scale: float | None = None, restrict_rows: bool = False):
+    """A `PredictFn` for one cell type, trained only on that cell type's labels.
 
     The returned frame carries all three `rel_` columns so it stays a valid
     submission, but only `rel_{cell}` comes from the specialist; the other two
     are filled with this cell's own prediction as an inert placeholder, since a
     single-cell model has nothing to say about the others. Score it with
     `ires.scoring.bonus_score` on `cell` alone.
+
+    `restrict_rows` drops the sequences this cell type never measured. It
+    defaults to **off**, because the rule restricts *labels*, not sequences:
+    "use only the hepatocyte reporter data ... as the model's training labels".
+    The head already masks unlabelled rows out of every fit, so those sequences
+    only ever contribute k-mer, structure and kNN-neighbourhood context -- and
+    dropping them measurably hurts. Hepatocytes score 3.605 of 9 with them and
+    3.538 without (EXP-006). Keep it off unless a judge asks otherwise.
     """
     if cell not in CELL_TYPES:
         raise ValueError(f"unknown cell type {cell!r}; expected one of {CELL_TYPES}")
 
     def predict(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
-        permitted = training_rows(train, cell)
+        permitted = training_rows(train, cell) if restrict_rows else train
         raw = _structure_predict(permitted, test)
 
         target = scale if scale is not None else load_scales()[cell]

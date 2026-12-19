@@ -55,9 +55,10 @@ This does **not** stop you working. The line is between code reading the file an
 If you genuinely cannot debug without seeing one sequence, say so and ask Ivan first. Do not decide
 on your own that your case is the exception.
 
-**Read-only paths.** Never edit, move or rewrite anything in `Data/`, `Task/`, or
-`Submission/scoring_leaflet.pdf` and `Submission/submission_template.csv`. They are the organizers'
-files. Derived data goes in `work/` (git-ignored), never next to the originals.
+**Read-only paths.** Never edit, move or rewrite anything in `Data/`, `Task/`,
+`BonusTaskDescription.md`, or `Submission/scoring_leaflet.pdf` and
+`Submission/submission_template.csv`. They are the organizers' files, and they update them -- pull
+`upstream/main` before trusting your memory of what a task asks for. Derived data goes in `work/` (git-ignored), never next to the originals.
 
 **Do not commit** model checkpoints, generated feature matrices, `.venv/`, or anything above a few
 hundred KB. If a step takes minutes to recompute, cache it in `work/` and say how to regenerate it.

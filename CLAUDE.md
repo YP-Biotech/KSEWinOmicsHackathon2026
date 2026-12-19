@@ -38,6 +38,23 @@ signal" is not a result. An out-of-fold total is.
 the experiment record in place with the negative result. A failed idea that is written down is
 worth more to this team than a silent revert — it stops the next agent trying it again.
 
+**Never read the dataset into your own context.** Do not `cat`, `head`, `Read`, open in a notebook
+cell that prints, or otherwise pull rows of `Data/WinOmicsHack_YP_IRES_train.tsv`, the extension
+count matrices, or any benchmark CSV into your conversation. The sequences and measurements are
+Yuria-Pharm's, and the licence asks us to check before redistributing them — pasting them into an AI
+session sends them to a third party, which is a redistribution nobody cleared.
+
+This does **not** stop you working. The line is between code reading the file and *you* reading it:
+
+- Write and run scripts that load the data. `pd.read_csv` is fine; `head -5 Data/*.tsv` is not.
+- Print and discuss aggregates freely — row counts, class balance, correlations, distributions,
+  feature importances, scores. Those are facts about the data, not the data.
+- Take the column schema from the README table rather than from the file's header line.
+- Have scripts write plots and summary tables to `work/`, then read the summary, not the rows.
+
+If you genuinely cannot debug without seeing one sequence, say so and ask Ivan first. Do not decide
+on your own that your case is the exception.
+
 **Read-only paths.** Never edit, move or rewrite anything in `Data/`, `Task/`, or
 `Submission/scoring_leaflet.pdf` and `Submission/submission_template.csv`. They are the organizers'
 files. Derived data goes in `work/` (git-ignored), never next to the originals.

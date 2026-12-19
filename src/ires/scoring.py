@@ -56,6 +56,26 @@ class Score:
     per_pair: dict[tuple[str, str], float]
     total: float
 
+    @property
+    def s1(self) -> float:
+        """Block 1, accuracy, out of 21."""
+        return float(self.per_celltype["accuracy_pts"].sum())
+
+    @property
+    def s2(self) -> float:
+        """Block 2, rank among true actives, out of 18."""
+        return float(self.per_celltype["rank_pts"].sum())
+
+    @property
+    def s3(self) -> float:
+        """Block 3, magnitude among true actives, out of 15."""
+        return float(self.per_celltype["magnitude_pts"].sum())
+
+    @property
+    def s4(self) -> float:
+        """Block 4, cell-type discrimination, out of 21."""
+        return self.discrimination
+
     def __str__(self) -> str:
         block = self.per_celltype
         lines = [
@@ -129,35 +149,68 @@ def check_predictions(pred: pd.DataFrame, *, require_all_celltypes: bool = True)
             )
 
 
-def _aligned(truth: pd.DataFrame, pred: pd.DataFrame, cell: str) -> tuple[np.ndarray, np.ndarray]:
-    """True and predicted log2 activity for one cell type, NaNs dropped.
+def _align(
+    truth: pd.DataFrame, pred: pd.DataFrame
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Join truth to predictions on `guid`, once, for all three cell types.
 
-    Sequences the assay did not measure in this cell type are excluded, which
-    is why `hepa` is scored on fewer sequences than the other two.
+    NaN is kept rather than dropped: the arrays have to stay row-aligned
+    across cell types, because block 4 takes differences between them. The
+    per-cell-type drop happens inside `score_arrays`, which is why `hepa` ends
+    up scored on fewer sequences than the other two.
     """
-    joined = truth[["guid", f"log2_{cell}"]].merge(
-        pred[["guid", f"rel_{cell}"]], on="guid", how="inner"
+    columns = [f"log2_{c}" for c in CELL_TYPES]
+    joined = truth[["guid", *columns]].merge(
+        pred[["guid", *(f"rel_{c}" for c in CELL_TYPES)]], on="guid", how="inner"
     )
-    joined = joined.dropna(subset=[f"log2_{cell}", f"rel_{cell}"])
-    y_true = joined[f"log2_{cell}"].to_numpy(dtype=float)
-    y_pred = np.log2(joined[f"rel_{cell}"].to_numpy(dtype=float))
-    return y_true, y_pred
+    y = {c: joined[f"log2_{c}"].to_numpy(dtype=float) for c in CELL_TYPES}
+    yhat = {c: np.log2(joined[f"rel_{c}"].to_numpy(dtype=float)) for c in CELL_TYPES}
+    return y, yhat
 
 
-def score(truth: pd.DataFrame, pred: pd.DataFrame) -> Score:
+def score(truth: pd.DataFrame, pred: pd.DataFrame, *, r_hi: str | None = None) -> Score:
     """Score a submission against labelled truth.
 
     `truth` needs `guid` and `log2_<cell>` columns (the training TSV has them);
     `pred` needs `guid` and `rel_<cell>` columns (the submission format).
     Both are matched on `guid`, so row order does not matter.
+
+    See `score_arrays` for `r_hi`.
     """
     check_predictions(pred)
+    y, yhat = _align(truth, pred)
+    return score_arrays(y, yhat, r_hi=r_hi)
+
+
+def score_arrays(
+    y: dict[str, np.ndarray],
+    yhat: dict[str, np.ndarray],
+    *,
+    r_hi: str | None = None,
+) -> Score:
+    """Score from positionally aligned log2 arrays, one per cell type.
+
+    This is the core; `score` is the guid-joining wrapper around it. Use this
+    one inside a training loop, where you already hold arrays and a join would
+    just cost time. `np.nan` marks a sequence the assay did not measure.
+
+    `r_hi=None` uses the published constants, which is what the organizers
+    will do. `r_hi="fold"` recomputes each `R_hi_c` as the constant predictor's
+    RMSE on the rows being scored. Block 3 is 0 for every model under the
+    published constants on training data -- the benchmark actives are tighter
+    than ours -- so the published number cannot guide tuning at all. The
+    recomputed one moves, which makes it usable as a tie-breaker. It is a
+    diagnostic: never report it as the score.
+    """
+    if r_hi not in (None, "fold"):
+        raise ValueError(f"r_hi must be None or 'fold', got {r_hi!r}")
 
     rows = []
-    ranked: dict[str, np.ndarray] = {}
     for cell in CELL_TYPES:
-        y_true, y_pred = _aligned(truth, pred, cell)
-        ranked[cell] = y_pred
+        y_true = np.asarray(y[cell], dtype=float)
+        y_pred = np.asarray(yhat[cell], dtype=float)
+        keep = ~np.isnan(y_true) & ~np.isnan(y_pred)
+        y_true, y_pred = y_true[keep], y_pred[keep]
 
         is_active = y_true > 0
         pi = float(is_active.mean()) if len(y_true) else np.nan
@@ -176,10 +229,15 @@ def score(truth: pd.DataFrame, pred: pd.DataFrame) -> Score:
             rho = _spearman(true_actives, pred_actives)
             rank = POINTS["rank"] * _clip01(rho)
             rmse = float(np.sqrt(np.mean((pred_actives - true_actives) ** 2)))
-            span = R_HI[cell] - R_LO
-            magnitude = POINTS["magnitude"] * _clip01((R_HI[cell] - rmse) / span)
+            ceiling = (
+                R_HI[cell]
+                if r_hi is None
+                else float(np.sqrt(np.mean((true_actives - KAPPA[cell]) ** 2)))
+            )
+            magnitude = POINTS["magnitude"] * _clip01((ceiling - rmse) / (ceiling - R_LO))
         else:
             rho, rank, rmse, magnitude = np.nan, 0.0, np.nan, 0.0
+            ceiling = R_HI[cell]
 
         rows.append(
             {
@@ -192,6 +250,7 @@ def score(truth: pd.DataFrame, pred: pd.DataFrame) -> Score:
                 "rho": rho,
                 "rank_pts": rank,
                 "rmse": rmse,
+                "r_hi": ceiling,
                 "magnitude_pts": magnitude,
             }
         )
@@ -204,14 +263,10 @@ def score(truth: pd.DataFrame, pred: pd.DataFrame) -> Score:
     # does on blocks 1-3.
     per_pair: dict[tuple[str, str], float] = {}
     for a, b in PAIRS:
-        joined = truth[["guid", f"log2_{a}", f"log2_{b}"]].merge(
-            pred[["guid", f"rel_{a}", f"rel_{b}"]], on="guid", how="inner"
-        ).dropna()
-        delta_true = (joined[f"log2_{a}"] - joined[f"log2_{b}"]).to_numpy(dtype=float)
-        delta_pred = (
-            np.log2(joined[f"rel_{a}"]) - np.log2(joined[f"rel_{b}"])
-        ).to_numpy(dtype=float)
-        per_pair[(a, b)] = _spearman(delta_true, delta_pred)
+        delta_true = np.asarray(y[a], dtype=float) - np.asarray(y[b], dtype=float)
+        delta_pred = np.asarray(yhat[a], dtype=float) - np.asarray(yhat[b], dtype=float)
+        keep = ~np.isnan(delta_true) & ~np.isnan(delta_pred)
+        per_pair[(a, b)] = _spearman(delta_true[keep], delta_pred[keep])
 
     finite = [v for v in per_pair.values() if np.isfinite(v)]
     mean_rho_delta = float(np.mean(finite)) if finite else np.nan

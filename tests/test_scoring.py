@@ -93,3 +93,58 @@ def test_row_order_does_not_matter(train: pd.DataFrame) -> None:
         perfect[f"rel_{cell}"] = train[f"rel_{cell}"].fillna(1.0)
     shuffled = perfect.sample(frac=1.0, random_state=0).reset_index(drop=True)
     assert score(train, shuffled).total == pytest.approx(score(train, perfect).total)
+
+
+def test_score_arrays_matches_the_guid_path(train: pd.DataFrame) -> None:
+    """The two entry points must agree -- `score` just joins and delegates."""
+    from ires.scoring import score_arrays
+
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame({"guid": train["guid"]})
+    y, yhat = {}, {}
+    for cell in CELL_TYPES:
+        noisy = train[f"log2_{cell}"].to_numpy(float) + rng.normal(0, 1, len(train))
+        noisy = np.nan_to_num(noisy, nan=0.0)
+        frame[f"rel_{cell}"] = 2.0**noisy
+        y[cell] = train[f"log2_{cell}"].to_numpy(float)
+        yhat[cell] = noisy
+    assert score(train, frame).total == pytest.approx(score_arrays(y, yhat).total)
+
+
+def test_block_four_survives_a_cell_type_with_missing_rows(train: pd.DataFrame) -> None:
+    """hepa has 88 unmeasured rows; the arrays must stay row-aligned anyway.
+
+    Dropping NaN per cell type before taking differences would silently
+    misalign the pairs and quietly corrupt block 4.
+    """
+    perfect = pd.DataFrame({"guid": train["guid"]})
+    for cell in CELL_TYPES:
+        perfect[f"rel_{cell}"] = train[f"rel_{cell}"].fillna(1.0)
+    result = score(train, perfect)
+    assert result.discrimination == pytest.approx(21.0)
+    for pair, rho in result.per_pair.items():
+        assert rho == pytest.approx(1.0), pair
+
+
+def test_fold_r_hi_is_reachable_where_published_is_not(train: pd.DataFrame) -> None:
+    """r_hi='fold' must move where the published constant is pinned at zero.
+
+    Block 3 is 0 for every model under the published R_hi on training data, so
+    it cannot guide tuning; the recomputed one can. Diagnostic only.
+    """
+    # The constant predictor scores 0 under both, by construction: the fold
+    # ceiling is defined as exactly that predictor's RMSE.
+    kappa_pred = constant_baseline(train["guid"])
+    assert score(train, kappa_pred).s3 == 0.0
+    assert score(train, kappa_pred, r_hi="fold").s3 == 0.0
+
+    # A predictor that beats the constant one still scores 0 on the published
+    # constants, but registers on the fold ceiling. That gap is the whole
+    # reason the diagnostic exists.
+    rng = np.random.default_rng(1)
+    better = pd.DataFrame({"guid": train["guid"]})
+    for cell in CELL_TYPES:
+        truth = np.nan_to_num(train[f"log2_{cell}"].to_numpy(float), nan=0.0)
+        shrunk = KAPPA[cell] + 0.25 * (truth - truth.mean())
+        better[f"rel_{cell}"] = 2.0 ** (shrunk + rng.normal(0, 0.05, len(train)))
+    assert score(train, better, r_hi="fold").s3 > score(train, better).s3

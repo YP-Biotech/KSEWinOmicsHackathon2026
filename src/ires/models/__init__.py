@@ -4,3 +4,9 @@ Register it in `scripts/predict.py:MODELS` so `run_cv.py` can score it and
 `predict.py` can submit with it. Same shape for both; nothing gets rewritten
 on submission day.
 """
+
+from __future__ import annotations
+
+from .two_stage import predict_fn as two_stage
+
+__all__ = ["two_stage"]

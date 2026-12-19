@@ -16,8 +16,8 @@ commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md).
 
 | | |
 |---|---|
-| Best out-of-fold score | **33.24 / 75** (`length_gc` composition baseline, [EXP-001](docs/experiments/EXP-001-composition-baseline.md)) |
-| Open decisions | ADR-0002 (negative set), ADR-0003 (training objective) |
+| Best out-of-fold score | **34.10 / 75** (`two_stage`, [EXP-002](docs/experiments/EXP-002-two-stage-model.md)); honest estimate 34.4 ± 0.6 under nested tuning |
+| Open decisions | ADR-0002 (negative set), ADR-0005 (homology) — both unowned |
 | Warm-up deliverable | not started |
 | Submission file | not produced |
 
@@ -34,7 +34,9 @@ request gets rejected. To change an accepted decision, open a new one that super
 |---|---|---|---|---|
 | [0001](docs/decisions/ADR-0001-validation-protocol.md) | Validation protocol | **accepted** | — | 5-fold CV grouped on `cluster`, scored only by `ires.scoring` |
 | [0002](docs/decisions/ADR-0002-negative-set.md) | Negative set strategy | proposed | — | open: how we build negatives and whether we use them at all |
-| [0003](docs/decisions/ADR-0003-training-objective.md) | Training objective | proposed | — | open: how to stop regression-to-the-mean costing us all 15 magnitude points |
+| [0003](docs/decisions/ADR-0003-training-objective.md) | Training objective | **accepted** | Andris | two stages: detect on all rows, fit magnitude on actives only, logistic gate between them |
+| [0004](docs/decisions/ADR-0004-calibration.md) | Calibration | **accepted** | Andris | one global scale; a per-cell scale breaks block 4 |
+| [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | proposed | — | open: 5-mer kNN vs real homology search; separate heads are mandatory either way |
 
 ---
 
@@ -124,6 +126,10 @@ same question five different ways. Written decisions are what stop that.
 - Never report a number from your own metric code. Only `ires.scoring` counts.
 - Never split without grouping on `cluster`.
 - Never edit `Data/`, `Task/` or `Submission/scoring_leaflet.pdf`.
+- **Never read the raw data into an AI agent's context** — no `cat`/`head` of the TSVs or of a
+  benchmark CSV. Scripts may read the files; your chat transcript may not hold their rows. The
+  sequences are Yuria-Pharm's and we were asked to check before redistributing them. Aggregates,
+  statistics and plots are fine. `CLAUDE.md` states this in full.
 - Never commit model checkpoints, generated features, or big intermediate files.
 - An `accepted` decision binds you until a new record supersedes it.
 
@@ -134,9 +140,9 @@ Claim a row before you start, so two agents never edit the same file.
 | Area | Path | Owner |
 |---|---|---|
 | Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
-| Sequence features | `src/ires/features/` | — |
+| Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
+| Two-stage model | `src/ires/models/two_stage.py` | Andris |
 | Structure features | `src/ires/features/` | — |
-| Models | `src/ires/models/` | — |
 | Cell-type descriptors | `src/ires/celltypes/` | — |
 | External positives / negatives | `src/ires/external/` | — |
 
@@ -156,8 +162,10 @@ src/ires/
   scoring.py                   the organizers' 75 points, implemented exactly
   validation.py                grouped CV, fixed seed
   baselines.py                 the bar a real model has to clear
-  features/ models/            per-area packages, see ownership table
-  celltypes/ external/
+  features/kmers.py            k-mers, handcrafted features, kNN homology transfer
+  models/two_stage.py          the current model
+  celltypes/ external/         empty, unclaimed
+configs/blend_config.json      tuned per-cell blend parameters
 scripts/
   predict.py                   the deliverable inference script
   run_cv.py                    score a model out of fold, append to leaderboard
@@ -179,8 +187,11 @@ conda activate ires-hack
 Score a predictor out of fold (this is how you check anything):
 
 ```bash
-python scripts/run_cv.py --model length_gc --note "composition only"
+python scripts/run_cv.py --model two_stage --note "what changed"
 ```
+
+Models available to `--model`: `constant` and `length_gc` (baselines, EXP-001), `two_stage`
+(current best, EXP-002).
 
 Produce a submission from a benchmark CSV that has `guid` and `sequence` but no predictions:
 
@@ -218,7 +229,13 @@ anything we leave out.
 - Activity in a linear bicistronic reporter is a poor predictor of activity in a circular context,
   which is the actual application.
 - `organism` / `family` / `taxonomy` are inferred, so any taxonomy-aware feature inherits that error.
-- 1,522 clusters is small for structure-aware models; we expect high variance between folds.
+- 1,522 clusters is small for structure-aware models; fold-to-fold spread is ~1 point, so small
+  gains are not gains.
+- Block 3 scores 0.00 and is projected to reach only ~1.7 of 15 on the benchmark at today's
+  within-active ρ. We should say this plainly rather than let an examiner find it.
+- The blend parameters are tuned on out-of-fold predictions, which biases the headline by ~+0.4;
+  the honest number is 34.4 ± 0.6.
+- Homology is currently a 5-mer k-mer proxy, not a real alignment search.
 - The extension RNA-seq is 3–5 donors per cell type from three different series, raw counts — it
   supports "which ITAFs are on", not calibrated expression differences.
 

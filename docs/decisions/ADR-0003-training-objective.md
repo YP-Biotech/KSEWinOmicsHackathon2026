@@ -1,8 +1,8 @@
 # ADR-0003 — Training objective: what we actually optimise
 
-- **Status:** proposed
-- **Date:** 2026-12-19
-- **Owner:** — (unclaimed)
+- **Status:** accepted
+- **Date:** 2026-12-19 (accepted 2026-12-19 on EXP-002)
+- **Owner:** Andris
 - **Affects:** `src/ires/models/`
 
 ## Context
@@ -37,7 +37,8 @@ are 15 points sitting untouched, and they are the most mechanical ones on the sh
 
 ## Decision
 
-*To be decided.* Recommendation: **B now, D as the stretch goal.**
+**Option B, implemented and measured** — see [EXP-002](../experiments/EXP-002-two-stage-model.md).
+D remains the stretch goal.
 
 Stage one ranks every sequence by probability of being active, which is what block 1 scores.
 Stage two is fitted **only on the actives** of each cell type, which is exactly the population
@@ -46,15 +47,34 @@ disagree — the submitted value has to serve as both the classifier score and t
 and reconciling those two jobs in one number is itself a design question this decision has to
 answer.
 
-Whoever takes this should check the obvious risk first: with 207 myotube actives, a magnitude
-regressor may be worse than simply predicting `κ` for everything classified active. That is a
-one-line experiment and it sets the floor — run it before building anything.
+The risk flagged here — that with 207 myotube actives a magnitude regressor might be worse than
+predicting `κ` — turned out to be real but survivable, and the fix was homology: on myotubes the
+kNN-among-actives component beats the learned stage-2 model (within-active ρ 0.285 against 0.179),
+so the tuned blend leans on it there (`kw = 0.5`) and not in the other two cell types (`kw = 0`).
+
+The reconciliation question this decision raised — one submitted number serving as both the
+classifier score and the magnitude estimate — was answered with a **logistic gate**:
+
+```
+final = p1 + alpha_c * sigmoid((p1 - q_c)/w_c) * (p2 - centre)
+```
+
+Stage 2 only moves sequences that stage 1 already ranks highly, so its extrapolations onto clearly
+inactive sequences cannot corrupt the detection ordering. `alpha`, `q`, `w` and the stage-2 mix
+weight are tuned per cell type by coordinate ascent **on the composite score**, not on MSE.
 
 ## Consequences
 
+Measured (EXP-002): block 2 rose from 4.82 to 6.89, the total from 33.27 to 34.79 on the same
+out-of-fold predictions. Under nested parameter selection the honest figures are 34.38 ± 0.60
+against 33.50 ± 1.60 for stage 1 alone — a **real gain of +0.88**, with +0.41 of the headline being
+selection bias. Modest, but it is the mechanism that makes blocks 2 and 3 reachable at all.
+
 - The submitted ratio has to do double duty (ranking for block 1, calibrated value for block 3).
-  Any scheme that optimises one at the expense of the other has to be scored end to end with
+  The logistic gate is how we reconcile them; any change to it gets scored end to end with
   `ires.scoring`, not reasoned about.
+- Block 3 stayed at 0.00 and will stay there until within-active ρ reaches roughly 0.6–0.7. Blocks
+  2 and 3 are **one problem**: ranking within the actives. Treating them separately wastes effort.
 - Block 4 stays unaddressed by option B: 15.12 of 21 already comes for free from per-cell-type
   offsets, and improving it needs real cell-type-specific features — ITAF expression from the
   extension RNA-seq is the natural source. That is a separate decision when someone claims it.

@@ -1,8 +1,8 @@
 # ADR-0002 — Negative set strategy
 
-- **Status:** proposed
-- **Date:** 2026-12-19
-- **Owner:** — (unclaimed — this one needs a person)
+- **Status:** accepted
+- **Date:** 2026-12-19 (decided on EXP-004)
+- **Owner:** Ivan
 - **Affects:** `src/ires/external/`, the warm-up deliverable
 
 ## Context
@@ -34,30 +34,45 @@ positives against random genomic negatives reports high AUC and has learned GC c
 
 ## Decision
 
-*To be decided.* Recommendation to the team, for discussion:
+**Option A for training, option B as a measured diagnostic.** Decided on
+[EXP-004](../experiments/EXP-004-negative-set-controls.md).
 
-Use **A as the scored training signal** — the MPRA inactives are the only negatives drawn from the
-benchmark's own distribution, and blocks 1–4 are all computed on MPRA sequences.
+**Train on the MPRA inactives only.** They are the only negatives drawn from the benchmark's own
+distribution, and all four scored blocks are computed on MPRA sequences.
 
-Use **B and D as a diagnostic**, not as training data: build them, measure whether a model
-separates positives from them, and report that in the warm-up as evidence about *what the model has
-learned*. If our model cannot tell a real IRES from a dinucleotide shuffle of itself, it is reading
-composition, not structure. That is a finding worth presenting under block 5.
+**Do not add external negatives unless they are composition-matched by construction.** The shortcut
+risk is no longer a worry to be argued about — it is measured. A negative set that is not
+composition-matched (a plain mononucleotide shuffle stands in for one) is separable from real
+sequence at **AUC 0.93–0.96** on dinucleotide bias alone. Any model trained against such a set
+would learn provenance and would look excellent doing it.
 
-Whoever takes this must also run the **source-shuffle control**: train with source labels permuted
-and confirm the score collapses. If it does not, the model is reading provenance.
+**Keep the dinucleotide-preserving shuffle as a diagnostic**, in `src/ires/external/negatives.py`.
+It holds length, GC and all 16 dinucleotide counts exactly fixed, so only higher-order structure
+differs. `scripts/analyze_negatives.py` runs it, and the 1–2mer row of its output is the
+self-check: it must come out at 0.500, and it does.
+
+If anyone does pull IRESite or Rfam positives, the **source-shuffle control is mandatory before
+that data enters training**: permute the source labels and confirm the score collapses. If it does
+not, the model is reading provenance. `analyze_negatives.py` is the template.
 
 ## Consequences
 
-- The warm-up composition table will show MPRA-derived negatives as the training set, with
-  shuffled and structured-non-IRES sets listed separately as controls. That needs to be stated
-  plainly rather than looking like we skipped the task.
-- External positives (IRESite, Rfam, published MPRA) are a separate question from negatives and
-  carry the same source-confound risk in the opposite direction. They are not covered here.
+- The warm-up table ([docs/warmup.md](../warmup.md), generated) lists MPRA negatives as the
+  training set and the shuffled set separately as a control. Stated plainly, with the measurement
+  behind it, rather than looking like we skipped the external sources.
+- **Our features are not purely composition**, which was the open worry from EXP-001: against a
+  dinucleotide shuffle they separate at AUC 0.850, driven by 3-mers and above (1–2mers: 0.500).
+- **The model is IRES-specific for myotubes and T cells and not for hepatocytes.** Shuffling a true
+  active drops its predicted activity by 0.71 and 0.83 log2 respectively, for ~90 % of them — but
+  by 0.014 for hepatocytes, which is nothing. The hepatocyte head is reading composition. Expect
+  structure features to help two cell types out of three, and say so in the presentation.
+- External positives (IRESite, Rfam, published MPRA) remain unsourced. They are a separate question
+  carrying the same confound in the opposite direction, and the same control applies.
 
 ## How we will know if this was wrong
 
-If adding external negatives raises out-of-fold AUPRC but the source-shuffle control also scores
-well, we have learned provenance and must drop them. If the model cannot distinguish positives
-from their own dinucleotide shuffles, no amount of negative-set engineering will fix block 1 — the
-features are the problem.
+If someone composition-matches an external negative set properly and it raises out-of-fold AUPRC
+with the source-shuffle control staying flat, reopen this — option A was then too conservative.
+Re-run `scripts/analyze_negatives.py` after any new feature family lands: if the hepatocyte delta
+is still zero while myotubes and T cells grow, the hepa head needs a different feature family and
+that is a decision of its own.

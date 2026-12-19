@@ -77,6 +77,11 @@ These follow from the scoring formulas and are easy to get wrong:
 - `organism`, `family` and `taxonomy` in the training TSV are **inferred, not sourced**. Verify
   before building a feature on them.
 - Predictions are ratios: finite and strictly positive. Every score is computed on their log2.
+- A **global** multiplicative scale on log2 predictions changes **only block 3**. Blocks 1, 2 and 4
+  are exactly invariant to it, because all three are rank statistics and block 4's Δlog2 scales
+  uniformly. So the global scale can be tuned against block 3 alone, with nothing else at stake.
+  **Per-cell** scales are not invariant — they change Δlog2 non-uniformly and cost 2.28 on block 4
+  (ADR-0004). Do not confuse the two.
 
 ## Style
 

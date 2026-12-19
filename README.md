@@ -66,8 +66,8 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 
 | Who | Task | Why it is theirs | Files |
 |---|---|---|---|
-| **Ivan** | **Bank a submission** — ADR-0006 item 1 | until a file exists we score 0, not 35.8; outranks everything | `scripts/predict.py`, `environment.yml`, `Submission/` |
-| **Marko** | Make `two_stage_struct` safe at inference, then keep improving it | his own EXP-005 limitation 2; it blocks submitting with the best model | `src/ires/features/`, `src/ires/models/structure_specialists.py` |
+| **Ivan** | Submission path hardened and validated; **waiting on the organizers' benchmark CSV** | ADR-0006 item 1. The file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/` |
+| **Marko** | **Settle block 3 with a global-scale sweep**, then the block-1 classifier | block 3 has a free lever (see below) and is the last untouched block; block 1 holds the largest remaining automatic upside | `configs/`, `src/ires/models/structure_specialists.py` |
 | **Andrii** | **The bonus, 9 pts** | the heads are already single-cell, so it is a re-tune of his own model, not a new one | `configs/`, `scripts/train_two_stage.py`, new bonus script |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
@@ -75,12 +75,31 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 no ViennaRNA dependency, so it cannot fail. Upgrade once Marko confirms live folding works. Then
 review and merge `marko/structure-features`.
 
-**Marko:** `load_structure_features()` caches by guid and benchmark sequences will not be in the
-cache, so inference must fold them live — verify that on sequences the cache has never seen, and
-add `ViennaRNA` to `environment.yml` (it installs cleanly from pip). Then reopen ADR-0005: you beat
-its stated trigger. Then run a nested check on the stage-2 specialist selection — the gate is
-untuned and clean, but *which three models to ensemble per cell type* was chosen on the same
-out-of-fold predictions the score is read from.
+**Marko:** all three of your first tasks are done — live folding verified, ADR-0005 reopened as
+ADR-0007 (now accepted), and the nested audit run. The audit settles the bias question: `-0.19` is
+small, and the all-8 average at `35.25` shows the gain survives with no selection at all.
+
+Next, **block 3**, and there is a fact that makes it cheap. A **global** multiplicative scale on
+log2 predictions is *exactly* invariant for blocks 1, 2 and 4 — verified against `ires.scoring`,
+and it follows from all three being rank statistics, with block 4's Δlog2 scaling uniformly. Only
+block 3 responds. So the global scale is a free one-dimensional lever: sweep it finely against
+block 3 alone, with no risk to the other 60 points and no selection-bias concern, since nothing
+else moves. Per-cell scales are *not* invariant — that is exactly why ADR-0004 rejected them, at a
+measured cost of 2.28 on block 4. Do not revisit that.
+
+Be warned that both ends of the sweep are bad, which is why this is a bounded win rather than 15
+points: shrink to zero and you get the constant-κ baseline, whose RMSE sits above `R_hi` and scores
+0; leave it wide and RMSE is 1.13 against an `R_hi` of 0.49. The optimum is in between and projects
+to roughly 2 points. **Either outcome is worth having** — you bank the points, or you close a
+15-point block with evidence, which is presentation material for Stiven either way. Write it up in
+`docs/experiments/` whichever way it falls.
+
+Then the **block-1 classifier**: accuracy is `12.86 / 21` with myotube AUPRC at `0.497`, the largest
+remaining automatic upside at roughly +3. A dedicated classifier rank-blended into stage 1, not a
+replacement for it.
+
+Your EXP-005 item 3 — folding dinucleotide-shuffled sequences to see whether structure moves the
+hepatocyte delta off `+0.014` — stays open and is still yours, but behind both of the above.
 
 **Andrii:** `TwoStageCell.fit` takes one cell type's labels and sequence-only features, so the
 specialist already exists. Re-tune the blend parameters and the global calibration scale on the
@@ -118,8 +137,8 @@ Claim a row before you start, so two agents never edit the same file.
 | | |
 |---|---|
 | Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
-| Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77; independently reproduced at 35.73, which is run-to-run noise |
-| Open decisions | none — all six accepted |
+| Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77, reproduced at 35.73 — run-to-run noise. Honest figure under nested stage-2 selection: **35.58** |
+| Open decisions | none — all seven accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
 | Known blind spot | the hepatocyte head is reading composition only ([EXP-004](docs/experiments/EXP-004-negative-set-controls.md)) |
@@ -143,6 +162,7 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0004](docs/decisions/ADR-0004-calibration.md) | Calibration | **accepted** | Andris | one global scale; a per-cell scale breaks block 4 |
 | [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | **accepted** | Ivan | keep the 5-mer kNN; no MMseqs2 until a learned feature beats it on myotubes; separate heads mandatory |
 | [0006](docs/decisions/ADR-0006-effort-allocation.md) | Where we spend the remaining time | **accepted** | Ivan | submission first, then presentation (15 pts) and bonus (9 pts); block 3 is a mirage worth ~2 |
+| [0007](docs/decisions/ADR-0007-reopen-adr0005-mtubes.md) | Reopen ADR-0005 on myotubes | **accepted** | Marko | learned stage 2 beat the 0.263 trigger; keep `knn_k5` in the ensemble, keep MMseqs2/BLAST deferred |
 
 ---
 

@@ -149,14 +149,12 @@ def check_predictions(pred: pd.DataFrame, *, require_all_celltypes: bool = True)
             )
 
 
-#: Points per retained block in the bonus task. The brief says the metrics are
-#: "the same as for the main task except for Cell-type discrimination (up to 3
-#: extra points each)" and caps the bonus at 9. Three retained blocks at 3
-#: points each is the only reading that reaches exactly 9, so that is what we
-#: assume. The alternative reading -- 3 points per cell type -- cannot be right
-#: for a task that names a *single* organizer-specified cell type. Either way
-#: the blocks are a positive multiple of the main ones, so model RANKING is
-#: identical under both; only the headline number would change.
+#: Points per retained block in the bonus task. Confirmed by the organizers in
+#: `BonusTaskDescription.md`: "IRES prediction accuracy, activity rank, and
+#: activity magnitude, up to 3 extra points each -- up to 9 bonus points in
+#: total." Three blocks, 3 points each. (We had assumed this as the only
+#: reading that reaches 9; it turned out right, but it was an assumption until
+#: they said so.)
 BONUS_POINTS = 3.0
 
 

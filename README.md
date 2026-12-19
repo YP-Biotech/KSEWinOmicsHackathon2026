@@ -148,7 +148,7 @@ Claim a row before you start, so two agents never edit the same file.
 | | |
 |---|---|
 | Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~59 |
-| Bonus specialists | done — **1.84 / 3.59 / 3.54 of 9** for mtubes / tcell / hepa ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)); the organizers pick the cell type |
+| Bonus (hepatocytes) | **~3.6 / 9, unconditional.** Organizers named `hepa` and score it from the main submission's `rel_hepa` column if no specialist beats it — ours does not ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)). Ship no separate artefact |
 | Best out-of-fold score | **35.72 / 75** (`two_stage_struct_xgb`, [EXP-007](docs/experiments/EXP-007-xgboost-mae-stage2.md)), against 35.66 for `two_stage_struct`. The +0.06 is **not** a real gain: paired over folds, p = 0.54 |
 | Measured-vs-reported | Marko's runs read 35.87 and 35.77; both are ~0.12 high because his machine and this one differ. Trust the repository's figure, and see the dependency note in `environment.yml` |
 | Open decisions | none — all seven accepted |

@@ -68,7 +68,7 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 |---|---|---|---|
 | **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
 | **Marko** | **Myotubes, in depth** — ρ is 0.185 there against 0.49 in the other two | it is the weakest cell type and it drags blocks 1 and 2 together; breadth across model families has stopped paying | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
-| **Andrii** | **Within-active ranking for hepatocytes and myotubes** | blocks 2 and 3 are both starved by weak ρ, and it is now the only lever left on 33 points | `src/ires/features/` (coordinate with Marko), `src/ires/celltypes/` |
+| **Andrii** | **Hepatocyte within-active ρ** — currently 0.505 | it is now the best-paying number on the board: it feeds block 2, the only reachable part of block 3, **and** the hepatocyte bonus, so each +0.1 is worth about +1.0 | `src/ires/celltypes/`, `scripts/analyze_*.py` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
 **Ivan:** bank the first submission with `two_stage`, not `two_stage_struct` — it is worse but has
@@ -106,15 +106,43 @@ Two small asks: make `_gbm` warn once when it falls back off lightgbm instead of
 that silence cost me a bad verification today — and your EXP-005 item 3 (folding shuffled sequences
 to test the hepatocyte delta) is still yours, behind myotubes.
 
-**Andrii:** the bonus is done (EXP-006), so take the problem it exposed instead. Block 3 cannot be
-bought with calibration — `R_hi` *is* the κ-predictor's RMSE, so shrinking toward κ approaches 0
-points from below and never passes it. Blocks 2 and 3 are 33 points between them and both are gated
-by the same quantity: **within-active Spearman ρ**, currently 0.20 myotubes, 0.48 T cells, 0.48
-hepatocytes. Raising ρ is the only remaining lever on either. Myotubes is the weakest and
-hepatocytes the most valuable (895 actives). Structure features are Marko's, so coordinate with him
-and work the angles he is not: family-consensus alignment features, and ITAF expression descriptors
-in `src/ires/celltypes/` — the one place ADR-0006 said not to start, which this finding reopens for
-blocks 2 and 3 specifically, **not** for block 4.
+**Andrii:** take **hepatocyte within-active ρ**, currently `0.505`. Since the organizers named
+hepatocytes for the bonus ([BonusTaskDescription.md](BonusTaskDescription.md)), this one number is
+now the best-paying quantity in the project — it is the only thing that pays three times:
+
+| Where a `+0.1` in hepatocyte ρ lands | Worth |
+|---|---:|
+| Block 2, rank (6 pts per cell type) | **+0.6** |
+| Bonus, rank (3 pts, hepatocytes only) | **+0.3** |
+| Block 3 and bonus magnitude | **0 → a fraction**, see below |
+
+Block 3 is the interesting one. It reads `0.00` everywhere and cannot be bought with calibration —
+`R_hi` *is* the κ-predictor's RMSE, so shrinking toward κ approaches 0 from below and never passes
+it (EXP-006, measured twice). But hepatocytes are the **only** cell type close to the ceiling:
+RMSE `0.4013` against an `R_hi` of `0.3858`, a gap of `0.015`. You are the only person who can
+close it, and ρ is the only thing that will.
+
+Two things not to repeat:
+
+- **Do not restrict training rows to the 1,598 hepatocyte-measured sequences.** The rule restricts
+  *labels*, not sequences; the head masks unlabelled rows out of every fit already, and the other 88
+  still contribute k-mer, structure and kNN context. I restricted them and lost 0.067 bonus points
+  for it (EXP-006).
+- **Do not touch block 4.** It is at `15.72 / 21` from per-cell offsets alone, and EXP-007 showed
+  that anything which improves block-1 ranking at the expense of magnitudes gives back more than it
+  gains, because one submitted number per sequence and cell type serves all four blocks.
+
+Where to work: `src/ires/celltypes/` is yours — ITAF expression descriptors from the RNA-seq
+extension, which ADR-0006 told everyone not to start and which this finding reopens **for blocks 2
+and 3 only**. Structure features and myotubes are Marko's, so leave both alone. Worth knowing
+before you start: EXP-004 found the hepatocyte head is reading composition only — shuffle a true
+active while holding composition fixed and its prediction moves by `0.014` log2, against `0.71` and
+`0.83` for the other two cell types. Whatever carries hepatocyte specificity, we are not yet
+encoding it, which is why this is a feature problem and not a model problem. Marko has already
+spent two experiments showing that more model families do not help.
+
+Measure with `python scripts/run_cv.py --model <name> --note "..."`, and report the hepatocyte row
+of the per-cell table, not just the total — a hepatocyte gain can hide inside an unchanged total.
 
 **Stiven:** lead with the measured negative results — the dinucleotide-shuffle control landing at
 exactly 0.500, the hepatocyte head being composition-only, performance holding on low-homology

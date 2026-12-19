@@ -57,6 +57,20 @@ def _z(v: np.ndarray, mu: float | None = None, sd: float | None = None) -> np.nd
     return (v - m) / (s + 1e-9)
 
 
+_WARNED_FALLBACKS: set[str] = set()
+
+
+def _warn_fallback(pkg: str) -> None:
+    if pkg not in _WARNED_FALLBACKS:
+        _WARNED_FALLBACKS.add(pkg)
+        warnings.warn(
+            f"{pkg} is not installed; falling back to HistGradientBoostingRegressor. "
+            "Do not treat CV numbers from this fallback as real booster scores.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+
+
 def _lgbm_s1():
     if HAS_LGBM:
         return LGBMRegressor(
@@ -64,6 +78,7 @@ def _lgbm_s1():
             min_child_samples=20, subsample=0.8, colsample_bytree=0.8,
             reg_lambda=1.0, random_state=SEED, verbose=-1,
         )
+    _warn_fallback("lightgbm")
     return _hgb_s1()
 
 
@@ -81,6 +96,7 @@ def _lgbm_s2():
             min_child_samples=10, subsample=0.8, colsample_bytree=0.7,
             reg_lambda=2.0, random_state=SEED, verbose=-1,
         )
+    _warn_fallback("lightgbm")
     return _hgb_s2()
 
 
@@ -108,6 +124,7 @@ def _xgb_s2(mae: bool = False):
         if mae:
             kwargs["objective"] = "reg:absoluteerror"
         return XGBRegressor(**kwargs)
+    _warn_fallback("xgboost")
     return _hgb_s2()
 
 
@@ -139,6 +156,7 @@ def predict_fn(
     scale: float = GLOBAL_SCALE,
     use_structure: bool = True,
     use_xgb: bool = False,
+    cells: tuple[str, ...] = CELL_TYPES,
 ) -> pd.DataFrame:
     """Fit per-cell two-stage structure specialists on `train`, predict `test` ratios."""
     warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
@@ -163,7 +181,7 @@ def predict_fn(
         x_ks_tr, x_ks_te = x_kmer_tr, x_kmer_te
 
     log2_pred: dict[str, np.ndarray] = {}
-    for cell in CELL_TYPES:
+    for cell in cells:
         y = train[f"log2_{cell}"].to_numpy(dtype=float)
         ok = ~np.isnan(y)
         act = ok & (y > 0)
@@ -272,7 +290,7 @@ def predict_fn(
         log2_pred[cell] = KAPPA[cell] + scale * (blended_te - ref_mean)
 
     out = {"guid": test["guid"].to_numpy()}
-    for cell in CELL_TYPES:
+    for cell in cells:
         ratio = np.power(2.0, np.clip(np.asarray(log2_pred[cell], float), -10.0, 10.0))
         ratio = np.where(np.isfinite(ratio), ratio, 2.0 ** KAPPA[cell])
         out[f"rel_{cell}"] = np.clip(ratio, 1e-6, None)

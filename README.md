@@ -67,7 +67,7 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 | Who | Task | Why it is theirs | Files |
 |---|---|---|---|
 | **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
-| **Marko** | **Myotubes, in depth** — ρ is 0.185 there against 0.49 in the other two | it is the weakest cell type and it drags blocks 1 and 2 together; breadth across model families has stopped paying | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
+| **Marko** | **Separate myotubes from T cells** — ρ(Δlog2) 0.514 for that pair against 0.845 and 0.886 for the hepatocyte pairs | worth **+2.89**, the largest reachable number left; more than his last three experiments combined | `src/ires/features/structure.py`, `src/ires/models/structure_specialists.py` |
 | **Andrii** | **Hepatocyte within-active ρ** — currently 0.505 | it is now the best-paying number on the board: it feeds block 2, the only reachable part of block 3, **and** the hepatocyte bonus, so each +0.1 is worth about +1.0 | `src/ires/celltypes/`, `scripts/analyze_*.py` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
@@ -75,8 +75,27 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 no ViennaRNA dependency, so it cannot fail. Upgrade once Marko confirms live folding works. Then
 review and merge `marko/structure-features`.
 
-**Marko:** EXP-007 is merged and renumbered (the bonus took EXP-006). Two of the three tasks you
-queued yourself are now closed, and not in your favour — read this before picking the next thing.
+**Marko:** EXP-009 (your circular-folding study) is merged, renumbered again — check
+`docs/experiments/` before numbering, we have collided twice. `_warn_fallback()` and `cells=` both
+landed and both are earning their keep.
+
+**Your target has moved, and it is bigger.** Not myotube ρ in general:
+[EXP-008](docs/experiments/EXP-008-headroom.md) shows block 4's shortfall is almost entirely **one
+pair** — myotubes against T cells, ρ(Δlog2) `0.5144`, where the two hepatocyte pairs already reach
+`0.8447` and `0.8862`. Bringing that one pair up to what the others manage is worth **+2.89**, more
+than your last three experiments put together.
+
+It has a cause you can work with: myotubes and T cells correlate at **+0.744** in the measurements,
+so their difference is small and noise-dominated, while hepatocytes anti-correlate with both and
+those differences are easy. We are not bad at discrimination — we cannot resolve the two cell types
+that behave alike. Your circular junction features may bear on exactly that, since the question is
+what makes these two differ.
+
+Two structural hints from the same record. We predict **48.1 %** shared signal across cell types
+where the measurements carry **29.7 %** — half our output sits in a component block 4 cannot score,
+so modelling the shared part and the cell-specific residual separately targets the points directly.
+And do not add raw columns to stage 2 to do it: you have already shown that fails at this sample
+size. Build the myotube-versus-T-cell contrast into the architecture, not the feature count.
 
 **Block 3 is closed, so skip the scale sweep I asked you for.** `R_hi` *is* the κ-predictor's own
 RMSE, so predicting κ for everything lands exactly on the ceiling and scores exactly 0; shrinking

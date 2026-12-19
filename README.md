@@ -59,6 +59,39 @@ pull request and we argue about the diff.
 - Never commit model checkpoints, generated features, or big intermediate files.
 - An `accepted` decision binds you until a new record supersedes it.
 
+### Who is doing what, right now
+
+Priority order is [ADR-0006](decisions/ADR-0006-effort-allocation.md). Nobody starts a later item
+while an earlier one is unfinished. No two rows touch the same files, so all four can run at once.
+
+| Who | Task | Why it is theirs | Files |
+|---|---|---|---|
+| **Ivan** | **Bank a submission** — ADR-0006 item 1 | until a file exists we score 0, not 35.8; outranks everything | `scripts/predict.py`, `environment.yml`, `Submission/` |
+| **Marko** | Make `two_stage_struct` safe at inference, then keep improving it | his own EXP-005 limitation 2; it blocks submitting with the best model | `src/ires/features/`, `src/ires/models/structure_specialists.py` |
+| **Andrii** | **The bonus, 9 pts** | the heads are already single-cell, so it is a re-tune of his own model, not a new one | `configs/`, `scripts/train_two_stage.py`, new bonus script |
+| **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
+
+**Ivan:** bank the first submission with `two_stage`, not `two_stage_struct` — it is worse but has
+no ViennaRNA dependency, so it cannot fail. Upgrade once Marko confirms live folding works. Then
+review and merge `marko/structure-features`.
+
+**Marko:** `load_structure_features()` caches by guid and benchmark sequences will not be in the
+cache, so inference must fold them live — verify that on sequences the cache has never seen, and
+add `ViennaRNA` to `environment.yml` (it installs cleanly from pip). Then reopen ADR-0005: you beat
+its stated trigger. Then run a nested check on the stage-2 specialist selection — the gate is
+untuned and clean, but *which three models to ensemble per cell type* was chosen on the same
+out-of-fold predictions the score is read from.
+
+**Andrii:** `TwoStageCell.fit` takes one cell type's labels and sequence-only features, so the
+specialist already exists. Re-tune the blend parameters and the global calibration scale on the
+three-block objective with block 4 dropped. Start after Marko's branch merges, or expect to re-run.
+
+**Stiven:** lead with the measured negative results — the dinucleotide-shuffle control landing at
+exactly 0.500, the hepatocyte head being composition-only, performance holding on low-homology
+sequences (the real screening regime), and nested selection showing our own 34.8 was really 34.4.
+The brief explicitly rewards "an explicit list of limitations and failure modes", and measured ones
+are rare.
+
 ### Module ownership
 
 Claim a row before you start, so two agents never edit the same file.
@@ -66,12 +99,16 @@ Claim a row before you start, so two agents never edit the same file.
 | Area | Path | Owner |
 |---|---|---|
 | Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
-| Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
-| Two-stage model | `src/ires/models/two_stage.py` | Andris |
+| Sequence and k-mer features | `src/ires/features/kmers.py` | Andrii |
+| Two-stage model | `src/ires/models/two_stage.py` | Andrii |
+| Structure features | `src/ires/features/structure.py` | **Marko** |
+| Structure specialists | `src/ires/models/structure_specialists.py` | **Marko** |
+| Submission and packaging | `scripts/predict.py`, `environment.yml` | **Ivan** |
 | Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
-| Structure features | `src/ires/features/` | — |
-| Cell-type descriptors | `src/ires/celltypes/` | — |
 | Negative-set controls | `src/ires/external/negatives.py` | Ivan |
+| Bonus specialist | `configs/`, bonus script | **Andrii** |
+| Presentation | slides | **Stiven** |
+| Cell-type descriptors | `src/ires/celltypes/` | — (ADR-0006: do not start) |
 | External positives (IRESite, Rfam) | `src/ires/external/` | — **unsourced** |
 
 ---

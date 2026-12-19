@@ -66,9 +66,9 @@ while an earlier one is unfinished. No two rows touch the same files, so all fou
 
 | Who | Task | Why it is theirs | Files |
 |---|---|---|---|
-| **Ivan** | Submission path hardened and validated; **waiting on the organizers' benchmark CSV** | ADR-0006 item 1. The file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/` |
+| **Ivan** | Submission path hardened; **bonus specialists done** (EXP-006); waiting on the organizers' benchmark CSV | ADR-0006 items 1 and 3. The submission file cannot exist until they send it, so the path is proven instead | `scripts/predict.py`, `environment.yml`, `Submission/`, `src/ires/models/specialist.py` |
 | **Marko** | **Settle block 3 with a global-scale sweep**, then the block-1 classifier | block 3 has a free lever (see below) and is the last untouched block; block 1 holds the largest remaining automatic upside | `configs/`, `src/ires/models/structure_specialists.py` |
-| **Andrii** | **The bonus, 9 pts** | the heads are already single-cell, so it is a re-tune of his own model, not a new one | `configs/`, `scripts/train_two_stage.py`, new bonus script |
+| **Andrii** | **Within-active ranking for hepatocytes and myotubes** | blocks 2 and 3 are both starved by weak ρ, and it is now the only lever left on 33 points | `src/ires/features/` (coordinate with Marko), `src/ires/celltypes/` |
 | **Stiven** | **The presentation, 15 pts** | highest value on the board, needs no code, and the six ADRs already contain the argument | slides only |
 
 **Ivan:** bank the first submission with `two_stage`, not `two_stage_struct` — it is worse but has
@@ -101,9 +101,15 @@ replacement for it.
 Your EXP-005 item 3 — folding dinucleotide-shuffled sequences to see whether structure moves the
 hepatocyte delta off `+0.014` — stays open and is still yours, but behind both of the above.
 
-**Andrii:** `TwoStageCell.fit` takes one cell type's labels and sequence-only features, so the
-specialist already exists. Re-tune the blend parameters and the global calibration scale on the
-three-block objective with block 4 dropped. Start after Marko's branch merges, or expect to re-run.
+**Andrii:** the bonus is done (EXP-006), so take the problem it exposed instead. Block 3 cannot be
+bought with calibration — `R_hi` *is* the κ-predictor's RMSE, so shrinking toward κ approaches 0
+points from below and never passes it. Blocks 2 and 3 are 33 points between them and both are gated
+by the same quantity: **within-active Spearman ρ**, currently 0.20 myotubes, 0.48 T cells, 0.48
+hepatocytes. Raising ρ is the only remaining lever on either. Myotubes is the weakest and
+hepatocytes the most valuable (895 actives). Structure features are Marko's, so coordinate with him
+and work the angles he is not: family-consensus alignment features, and ITAF expression descriptors
+in `src/ires/celltypes/` — the one place ADR-0006 said not to start, which this finding reopens for
+blocks 2 and 3 specifically, **not** for block 4.
 
 **Stiven:** lead with the measured negative results — the dinucleotide-shuffle control landing at
 exactly 0.500, the hepatocyte head being composition-only, performance holding on low-homology
@@ -125,9 +131,9 @@ Claim a row before you start, so two agents never edit the same file.
 | Submission and packaging | `scripts/predict.py`, `environment.yml` | **Ivan** |
 | Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
 | Negative-set controls | `src/ires/external/negatives.py` | Ivan |
-| Bonus specialist | `configs/`, bonus script | **Andrii** |
+| Bonus specialist | `src/ires/models/specialist.py`, `scripts/train_bonus.py` | Ivan — **done** |
 | Presentation | slides | **Stiven** |
-| Cell-type descriptors | `src/ires/celltypes/` | — (ADR-0006: do not start) |
+| Cell-type descriptors | `src/ires/celltypes/` | **Andrii** — for blocks 2 and 3 only, not block 4 |
 | External positives (IRESite, Rfam) | `src/ires/external/` | — **unsourced** |
 
 ---
@@ -136,7 +142,8 @@ Claim a row before you start, so two agents never edit the same file.
 
 | | |
 |---|---|
-| Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~63 |
+| Score so far | **35.7 / 99** (75 automatic + 15 presentation + 9 bonus); realistic target ~59 |
+| Bonus specialists | done — **1.89 / 3.58 / 3.47 of 9** for mtubes / tcell / hepa ([EXP-006](docs/experiments/EXP-006-bonus-specialists.md)); the organizers pick the cell type |
 | Best out-of-fold score | **35.73 / 75** (`two_stage_struct`, [EXP-005](docs/experiments/EXP-005-vienna-structure.md)); per-fold mean 36.27 ± 1.14. Marko measured 35.77, reproduced at 35.73 — run-to-run noise. Honest figure under nested stage-2 selection: **35.58** |
 | Open decisions | none — all seven accepted |
 | What to work on next | [ADR-0006](docs/decisions/ADR-0006-effort-allocation.md): bank a submission, then the presentation, then the bonus |

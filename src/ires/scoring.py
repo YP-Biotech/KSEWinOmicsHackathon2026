@@ -149,6 +149,75 @@ def check_predictions(pred: pd.DataFrame, *, require_all_celltypes: bool = True)
             )
 
 
+#: Points per retained block in the bonus task. The brief says the metrics are
+#: "the same as for the main task except for Cell-type discrimination (up to 3
+#: extra points each)" and caps the bonus at 9. Three retained blocks at 3
+#: points each is the only reading that reaches exactly 9, so that is what we
+#: assume. The alternative reading -- 3 points per cell type -- cannot be right
+#: for a task that names a *single* organizer-specified cell type. Either way
+#: the blocks are a positive multiple of the main ones, so model RANKING is
+#: identical under both; only the headline number would change.
+BONUS_POINTS = 3.0
+
+
+@dataclass(frozen=True)
+class BonusScore:
+    """One cell type, blocks 1-3 only, 3 points each. No discrimination block."""
+
+    cell: str
+    detail: pd.Series
+    accuracy: float
+    rank: float
+    magnitude: float
+
+    @property
+    def total(self) -> float:
+        return self.accuracy + self.rank + self.magnitude
+
+    def __str__(self) -> str:
+        return (
+            f"{self.cell} bonus {self.total:5.2f} / {3 * BONUS_POINTS:.0f}  "
+            f"(accuracy {self.accuracy:4.2f}, rank {self.rank:4.2f}, "
+            f"magnitude {self.magnitude:4.2f})"
+        )
+
+
+def bonus_score(
+    y_cell: np.ndarray,
+    yhat_cell: np.ndarray,
+    cell: str,
+    *,
+    r_hi: str | None = None,
+) -> BonusScore:
+    """Score a single-cell-type specialist.
+
+    Delegates to `score_arrays` rather than recomputing anything -- the other
+    two cell types are passed as all-NaN, which zeroes their blocks and the
+    discrimination block, and we read back only the row for `cell`. That keeps
+    one implementation of every metric, as the contract requires.
+    """
+    if cell not in CELL_TYPES:
+        raise ValueError(f"unknown cell type {cell!r}; expected one of {CELL_TYPES}")
+
+    y_cell = np.asarray(y_cell, dtype=float)
+    yhat_cell = np.asarray(yhat_cell, dtype=float)
+    if y_cell.shape != yhat_cell.shape:
+        raise ValueError(f"shape mismatch: truth {y_cell.shape}, prediction {yhat_cell.shape}")
+
+    blank = np.full(y_cell.shape, np.nan)
+    y = {c: (y_cell if c == cell else blank) for c in CELL_TYPES}
+    yhat = {c: (yhat_cell if c == cell else blank) for c in CELL_TYPES}
+
+    row = score_arrays(y, yhat, r_hi=r_hi).per_celltype.loc[cell]
+    return BonusScore(
+        cell=cell,
+        detail=row,
+        accuracy=float(row["accuracy_pts"]) * BONUS_POINTS / POINTS["accuracy"],
+        rank=float(row["rank_pts"]) * BONUS_POINTS / POINTS["rank"],
+        magnitude=float(row["magnitude_pts"]) * BONUS_POINTS / POINTS["magnitude"],
+    )
+
+
 def validate_submission(benchmark: pd.DataFrame, submission: pd.DataFrame) -> None:
     """Raise unless `submission` is a valid answer to `benchmark`.
 

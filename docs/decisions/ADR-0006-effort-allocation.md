@@ -21,9 +21,15 @@ instinct — attack the 15-point block that reads 0.00 — gets stopped before i
 | B3 magnitude | 15 | 0.0 | **~2** | see below — the block is a mirage |
 | B4 discrimination | 21 | 15.4 | ~17 | already saturated by per-cell-type offsets |
 | B5 presentation | 15 | **0.0** | ~13 | nothing stopping us but the work |
-| Bonus specialist | 9 | **0.0** | ~7 | nothing stopping us but the work |
+| Bonus specialist | 9 | **0.0** | **~3.5** | the retained blocks are the main task's per-cell blocks rescaled, and we capture ~40% of those (EXP-006) |
 
-Realistic target **≈ 63 / 99**, and roughly 20 points of that gap need no modelling at all.
+Realistic target **≈ 59 / 99**, and roughly 16 points of that gap need no modelling at all.
+
+> **Correction, 2026-12-19.** The bonus row first read ~7 and was wrong: it assumed near-full
+> marks on the retained blocks. Measured, the three specialists score 1.89, 3.58 and 3.47 of 9
+> ([EXP-006](../experiments/EXP-006-bonus-specialists.md)), and the organizers choose the cell
+> type, so we cannot pick the best. The ordering below is unchanged — presentation is still the
+> best return and the bonus is still nearly free — but the target drops from 63 to 59.
 
 The reachable figures for B1, B2 and B4 are judgement calls from the score formulas at our current
 AUPRC and ρ (assume about +0.1 AUPRC and +0.15 ρ per cell type). The B3 figure is not a judgement
@@ -62,11 +68,15 @@ than CV suggests, because the benchmark actives sit tighter around κ than ours 
    composition-only; performance holding on low-homology sequences, which is the actual screening
    regime; nested selection showing our own 34.8 was really 34.4. Lead with what we proved we
    cannot do.
-3. **Bonus (9 pts) — nearly free.** `TwoStageCell.fit` takes one cell type's labels and
+3. **Bonus (~3.5 of 9 pts) — nearly free, and now done.** `TwoStageCell.fit` takes one cell type's labels and
    sequence-only features, so **our heads are already single-cell specialists**. The only quantity
    shared across cell types is the global calibration `scale`. The bonus therefore needs the four
    blend parameters plus that scale re-tuned on the three-block objective for the named cell type,
-   with block 4 dropped. An afternoon.
+   with block 4 dropped. An afternoon — and it was: see
+   [EXP-006](../experiments/EXP-006-bonus-specialists.md). The scale turned out to earn nothing,
+   for a reason that closes block 3 rather than deferring it: `R_hi` *is* the κ-predictor's RMSE,
+   so shrinking toward κ approaches 0 points from below and can never pass it. Only within-active
+   ρ can buy block 3.
 4. **Modelling, in this order:** within-active ranking for myotubes and T cells via structure
    features; the shrinkage change for block 3; a dedicated classifier rank-blended into stage 1
    for block 1.

@@ -23,16 +23,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ires.baselines import BASELINES  # noqa: E402
 from ires.data import load_benchmark, load_train  # noqa: E402
 from ires.models import two_stage, two_stage_cw, two_stage_struct  # noqa: E402
+from ires.models.specialist import SPECIALISTS  # noqa: E402
 from ires.scoring import CELL_TYPES, validate_submission  # noqa: E402
 from ires.validation import SEED  # noqa: E402
 
 #: Add real models here as they land. The key is what `--model` takes; the
 #: value is a `PredictFn` -- see `ires.validation.PredictFn`.
-MODELS = dict(BASELINES) | {
-    "two_stage": two_stage,
-    "two_stage_cw": two_stage_cw,
-    "two_stage_struct": two_stage_struct,
-}
+MODELS = (
+    dict(BASELINES)
+    | {
+        "two_stage": two_stage,
+        "two_stage_cw": two_stage_cw,
+        "two_stage_struct": two_stage_struct,
+    }
+    #: Bonus task: one model per cell type, each trained on that cell type's
+    #: MPRA data alone. Only `rel_<that cell>` is meaningful in the output --
+    #: the other two columns are placeholders so the file stays submittable.
+    | SPECIALISTS
+)
 
 DEFAULT_MODEL = "two_stage"
 

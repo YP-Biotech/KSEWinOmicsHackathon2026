@@ -1,9 +1,9 @@
 {
   "scales": {
-    "mtubes": 0.009604912665894354,
-    "tcell": 0.02285025521166573,
-    "hepa": 0.24568174161529643
+    "mtubes": 0.2372,
+    "tcell": 0.2587,
+    "hepa": 0.2551
   },
   "seed": 20260101,
-  "note": "Per-cell output scales for the bonus task, fitted in closed form on out-of-fold actives. Free here because the bonus has no block 4; per-cell scales cost 2.28 on block 4 in the main task (ADR-0004)."
+  "note": "Per-cell output scales for the bonus task, fitted in closed form on out-of-fold actives with lightgbm/xgboost/ViennaRNA 2.8 actually installed. All three land within 6% of the shared default 0.25 and change RMSE in the fourth decimal, so this file is informational: the default was already optimal. An earlier version of it held 0.0096/0.0229/0.2457, fitted against the HistGradientBoosting fallback, which would have shrunk myotube predictions to near-constant. See EXP-006."
 }

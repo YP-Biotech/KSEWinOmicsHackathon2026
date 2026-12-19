@@ -1,4 +1,4 @@
-"""Frozen RNA language-model embeddings as stage-2 features (EXP-009 item 1).
+"""Frozen RNA language-model embeddings as stage-2 features (EXP-012 item 1).
 
 Extraction runs elsewhere -- `huggingface.co` is not reachable from the agent
 sandbox, so the notebook in `docs/` produces a `.npz` on Colab and we join it

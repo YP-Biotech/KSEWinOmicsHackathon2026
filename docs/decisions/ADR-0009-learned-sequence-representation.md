@@ -1,4 +1,4 @@
-# ADR-0008 — A learned sequence representation (1D CNN), as a new view and not a new classifier
+# ADR-0010 — A learned sequence representation (1D CNN), as a new view and not a new classifier
 
 - **Status:** proposed
 - **Date:** 2026-12-19
@@ -74,12 +74,12 @@ network up.
 
 ## Outcome (added after the run — this record is still `proposed`, review decides)
 
-Measured in [EXP-008](../experiments/EXP-008-cnn-sequence-view.md): **20.29 / 75**, against 35.87
+Measured in [EXP-011](../experiments/EXP-011-cnn-sequence-view.md): **20.29 / 75**, against 35.87
 for `two_stage_struct_xgb` and 33.24 for the composition-only baseline. Myotube within-active ρ
 came out at **0.045** against the pre-registered bar of 0.30 and the 0.185 the tabular models
 already reach. The rule fired as written, so this is a refusal, not a deferral.
 
-Two confounds are recorded in EXP-008 — the trunk is shared across anti-correlated cell types
+Two confounds are recorded in EXP-011 — the trunk is shared across anti-correlated cell types
 (against ADR-0005), and early stopping fired around epoch 11 of 40 — and neither is large enough
 to close a sevenfold gap. Recommendation to review: **reject**, keep both files as the measured
 negative, and do not add `torch` to `environment.yml`.

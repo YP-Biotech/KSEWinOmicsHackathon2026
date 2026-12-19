@@ -1,9 +1,9 @@
-# EXP-008 — 1D dilated CNN over one-hot sequence: the positional view carries nothing we can use
+# EXP-011 — 1D dilated CNN over one-hot sequence: the positional view carries nothing we can use
 
 - **Date:** 2026-12-19
 - **Author:** Andris
 - **Commit:** f7a29bc (branch `claude/neural-sequence-view`)
-- **Under decision:** ADR-0008
+- **Under decision:** ADR-0009
 - **Command:** `python scripts/train_neural.py --seeds 1 --epochs 40`
   (not `run_cv.py` — the model is not registered in `scripts/predict.py:MODELS`, which is Ivan's
   file. Same `ires.validation.cross_validate` and `ires.scoring.score` path, same seeded folds, so
@@ -37,7 +37,7 @@ cluster-grouped split of the training fold, patience 8. CPU, 2 threads, one seed
 
 Per-fold totals: 20.99, 23.28, 22.57, 21.08, 21.35 (mean 21.85, sd 0.91).
 
-Within-active ρ, the quantity ADR-0008 pre-registered on:
+Within-active ρ, the quantity ADR-0009 pre-registered on:
 
 | cell | CNN | tabular | pre-registered bar |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Neither caveat rescues the headline. Even granting both, the gap to close on myo
 cleanly, but it triples the cost to resolve a confound that cannot plausibly move ρ by the required
 margin, and ADR-0006 puts myotube structure features and the presentation ahead of it.
 
-If anyone wants the positional information without the dependency, ADR-0008 option D is the cheap
+If anyone wants the positional information without the dependency, ADR-0009 option D is the cheap
 version: positional k-mer counts (sequence split into bins, k-mers counted per bin) plus
 band-relative length features, fed to the existing stage 1. No `torch`, no submission risk, and it
 encodes the same clue the CNN was built to learn. That is a feature-engineering task in

@@ -1,6 +1,6 @@
 """A learned sequence representation: dilated 1D CNN over one-hot bases.
 
-Proposed in ADR-0008. The point is not another estimator over the existing
+Proposed in ADR-0009. The point is not another estimator over the existing
 k-mer matrix -- it is a different *view*. k-mer counts discard position, and
 the signal we have not encoded is positional: myotube actives sit in a narrow
 618-820 nt band, and nothing in the tabular features says where in a sequence a
@@ -32,7 +32,7 @@ except ModuleNotFoundError as exc:  # pragma: no cover
     # EXP-007: a silent fallback to a different algorithm cost a reviewer a day.
     raise ModuleNotFoundError(
         "ires.models.neural needs PyTorch, and it is deliberately not in "
-        "environment.yml (ADR-0008 -- the banked submission path stays "
+        "environment.yml (ADR-0009 -- the banked submission path stays "
         "dependency-free). Install torch to run this model; do not substitute "
         "a gradient booster and report the number as if it were this one."
     ) from exc
@@ -252,7 +252,7 @@ def predict_log2(fitted: _Fitted, sequences: list[str]) -> dict[str, np.ndarray]
 def predict_fn(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     """Standalone CNN, conforming to `ires.validation.PredictFn`.
 
-    Diagnostic only: ADR-0008 adopts this as a feature *view*, and a standalone
+    Diagnostic only: ADR-0009 adopts this as a feature *view*, and a standalone
     number tells us whether the view carries signal before we wire it anywhere.
     """
     fitted = fit(train)

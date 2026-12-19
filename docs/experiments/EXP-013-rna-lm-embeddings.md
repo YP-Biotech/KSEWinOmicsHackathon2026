@@ -1,14 +1,14 @@
-# EXP-010 — Frozen RNA-FM embeddings add nothing over 4-mer counts
+# EXP-013 — Frozen RNA-FM embeddings add nothing over 4-mer counts
 
 - **Date:** 2026-12-19
 - **Author:** Andris
 - **Commit:** 553703b (branch `claude/neural-sequence-view`)
-- **Under decision:** ADR-0009 (which named this as the one untried information source)
+- **Under decision:** ADR-0010 (which named this as the one untried information source)
 - **Command:** `python scripts/run_cv_embeddings.py --emb work/rna_embeddings_rnafm.npz --blocks mean,max --pca 64`
 
 ## Hypothesis
 
-EXP-008's CNN failed because it had to learn a representation from 1,365 training sequences. A
+EXP-011's CNN failed because it had to learn a representation from 1,365 training sequences. A
 pretrained RNA language model brings millions of sequences of prior, so frozen RNA-FM embeddings
 fed to stage 2 should raise within-active ρ where a from-scratch model could not.
 
@@ -50,7 +50,7 @@ reproduce it; the unsupervised-PCA concern is therefore not the explanation.
 carries no usable information about viral IRES activity beyond what counting 4-mers already
 provides in this pipeline.
 
-Worth stating plainly because it is not the expected result: the failure in EXP-008 was *not*
+Worth stating plainly because it is not the expected result: the failure in EXP-011 was *not*
 mainly a data-scarcity problem. Importing millions of sequences of prior does not fix it either.
 Both point the same way — the limit is what whole-sequence representations can say about this
 assay, not how much pretraining went into them.
@@ -61,7 +61,7 @@ is ~10 minutes on a T4 and would make the claim "we tested the best available RN
 
 ## What to try next
 
-This closes item 1 of EXP-009's two remaining leads. Item 2 — **domain-level structure features**
+This closes item 1 of EXP-012's two remaining leads. Item 2 — **domain-level structure features**
 (type I IRES domains II–VI, rather than global ViennaRNA aggregates) — is the only named
 information source left, and it is Marko's area.
 

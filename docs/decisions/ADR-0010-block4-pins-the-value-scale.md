@@ -1,4 +1,4 @@
-# ADR-0009 — Block 4 pins the value scale; reparameterisation is closed
+# ADR-0010 — Block 4 pins the value scale; reparameterisation is closed
 
 - **Status:** proposed
 - **Date:** 2026-12-19
@@ -8,7 +8,7 @@
 ## Context
 
 ADR-0004 established that a per-cell-type scale costs block 4 more than it gains on block 3. Four
-further attempts have since hit the same wall from different directions, and EXP-009 shows they are
+further attempts have since hit the same wall from different directions, and EXP-012 shows they are
 one phenomenon rather than four coincidences.
 
 One submitted number per sequence per cell type serves blocks 1, 2 and 4. Blocks 1 and 2 read only
@@ -24,7 +24,21 @@ Measured exchange rates, every one negative:
 | Oracle per-cell affine (ADR-0004) | ≤ 0.6 | −4.59 | **−4.0** |
 | Shrinkage-optimal per-cell scale (ADR-0004) | ≤ 1.0 | −2.28 | **−1.3** |
 | Dedicated block-1 classifier (`cb_clf_hs`) | +0.18 | −4.4 | **−4.2** |
-| Rank-space blending (EXP-009) | +0.33 | −1.28 | **−0.94** |
+| Rank-space blending (EXP-012) | +0.33 | −1.28 | **−0.94** |
+
+## Independent confirmation from the main line
+
+Arrived at from the other direction while this branch was being written.
+[EXP-010](../experiments/EXP-010-decomposed-architecture.md) built the decomposed architecture,
+measured it at **33.11 against 35.72**, and found the same wall: *"it is missing information, and
+no reorganisation of sequence-only features will supply it."* Its rank-blend rescue tops out at
+**+0.16**, inside a fold sd of ~1.0 and chosen on the same out-of-fold predictions — the same
+shape of result as the rank-space blend below.
+
+[EXP-008](../experiments/EXP-008-headroom.md) adds the accounting this record lacked: block 4's
+shortfall is almost entirely the myotube/T-cell pair, worth **+2.89**, and a point of hepatocyte
+AUPRC is worth twice a point of myotube AUPRC because of the `1/(1 - π)` factor. Two routes, one
+conclusion, which is why this is proposed as a closed family rather than another negative result.
 
 ## Options
 
@@ -38,7 +52,7 @@ Measured exchange rates, every one negative:
 **Option B.** The following are closed and do not need re-measuring:
 
 - per-cell-type affine calibration, shrinkage or rank mapping of the submitted values;
-- per-cell-type model routing (oracle ceiling +0.273 on the test fold — EXP-009);
+- per-cell-type model routing (oracle ceiling +0.273 on the test fold — EXP-012);
 - a separate classifier for block 1 reconciled into the submitted number;
 - any further gate reparameterisation of the existing stage-1/stage-2 components.
 
@@ -50,7 +64,7 @@ To reopen any of the above, show a measurement where block 4 does **not** pay fo
 ## Consequences
 
 - The score now moves only with new information: pretrained RNA-LM embeddings, or domain-level
-  structure features. Both are named in EXP-009.
+  structure features. Both are named in EXP-012.
 - This is also a presentation result, and a strong one: the scoring function couples the blocks
   through one number, we measured the coupling four independent ways, and it bounds what any model
   of this shape can reach. That is a limitation we can demonstrate rather than concede.

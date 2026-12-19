@@ -1,9 +1,9 @@
-# EXP-009 — Five attempts to buy points by reparameterising, and the one principle that killed all of them
+# EXP-012 — Five attempts to buy points by reparameterising, and the one principle that killed all of them
 
 - **Date:** 2026-12-19
 - **Author:** Andris
 - **Commit:** d77f5c1 (branch `claude/neural-sequence-view`)
-- **Under decision:** ADR-0004, ADR-0006; motivates ADR-0009
+- **Under decision:** ADR-0004, ADR-0006; motivates ADR-0010
 - **Command:** analysis scripts over `ires.validation.grouped_folds` + `ires.scoring.score`;
   no new registered model, so no leaderboard row.
 
@@ -68,7 +68,7 @@ change in the underlying ρ — that is, new information — moves the score now
 Only genuinely new information sources remain:
 
 1. **Pretrained RNA language model embeddings** (RNA-FM, RiNALMo) as frozen features into stage 2.
-   This is the one untried *information* source and it is categorically different from EXP-008's
+   This is the one untried *information* source and it is categorically different from EXP-011's
    CNN: the CNN had to learn a representation from 1,365 sequences, an RNA-LM brings millions.
    Blocked from this sandbox (`huggingface.co` is not on the proxy allow-list) — run it on a
    laptop, or allow the host.

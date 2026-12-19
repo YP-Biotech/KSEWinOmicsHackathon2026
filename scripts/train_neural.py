@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score the ADR-0008 CNN out of fold.
+"""Score the ADR-0009 CNN out of fold.
 
     python scripts/train_neural.py --seeds 1
 

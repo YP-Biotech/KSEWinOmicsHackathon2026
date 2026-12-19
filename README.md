@@ -17,13 +17,13 @@ organised the way it is. Several agents, each seeing only its own chat, will hap
 the same question several different ways. Written decisions are what stop that.
 
 ```mermaid
-flowchart TD
-    R["README.md — the spine<br/>status · decision index · rules"]
-    A["1 · Read the context<br/>README → CLAUDE.md → decisions"]
-    D["2 · Open a decision record<br/>docs/decisions/ADR-NNNN.md"]
-    B["3 · Build on a branch<br/>one owner per module"]
-    S["4 · Score it, then log it<br/>grouped CV · the 75-point metric"]
-    M["5 · Review and merge<br/>decision accepted or rejected"]
+flowchart LR
+    R(["README.md — the spine"])
+    A["1 · Read context"]
+    D["2 · Open decision record"]
+    B["3 · Build on a branch"]
+    S["4 · Score, then log"]
+    M["5 · Review and merge"]
 
     R --> A --> D --> B --> S --> M
     M -- "spine updated" --> R

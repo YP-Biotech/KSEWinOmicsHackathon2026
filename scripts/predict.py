@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ires.baselines import BASELINES  # noqa: E402
 from ires.data import load_benchmark, load_train  # noqa: E402
 from ires.models import two_stage, two_stage_cw  # noqa: E402
-from ires.scoring import CELL_TYPES, check_predictions  # noqa: E402
+from ires.scoring import CELL_TYPES, validate_submission  # noqa: E402
 from ires.validation import SEED  # noqa: E402
 
 #: Add real models here as they land. The key is what `--model` takes; the
@@ -56,13 +56,19 @@ def main(argv: list[str] | None = None) -> int:
 
     # Carry the sequence through and fix the column order the template uses.
     predictions = benchmark[["guid", "sequence"]].merge(predictions, on="guid", how="left")
-    check_predictions(predictions)
+    predictions = predictions[["guid", "sequence", *(f"rel_{c}" for c in CELL_TYPES)]]
+
+    # Checked before writing, never after: a file that reaches the organizers
+    # unvalidated is the one failure we cannot recover from.
+    validate_submission(benchmark, predictions)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    predictions[["guid", "sequence", *(f"rel_{c}" for c in CELL_TYPES)]].to_csv(
-        args.output, index=False
-    )
+    predictions.to_csv(args.output, index=False)
     print(f"wrote {len(predictions)} rows to {args.output}", file=sys.stderr)
+    for cell in CELL_TYPES:
+        column = predictions[f"rel_{cell}"]
+        print(f"  rel_{cell}: min {column.min():.4f} median {column.median():.4f} "
+              f"max {column.max():.4f}", file=sys.stderr)
     return 0
 
 

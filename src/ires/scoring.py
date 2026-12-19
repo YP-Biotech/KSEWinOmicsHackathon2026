@@ -149,6 +149,40 @@ def check_predictions(pred: pd.DataFrame, *, require_all_celltypes: bool = True)
             )
 
 
+def validate_submission(benchmark: pd.DataFrame, submission: pd.DataFrame) -> None:
+    """Raise unless `submission` is a valid answer to `benchmark`.
+
+    `check_predictions` says the numbers are legal; this says they answer the
+    question asked. Row count, guid set and guid order must all match the
+    input, because the organizers join on position or on guid and we do not
+    know which. Run it on every file before it leaves the repository.
+    """
+    check_predictions(submission)
+
+    expected = list(benchmark["guid"].astype(str))
+    got = list(submission["guid"].astype(str))
+    if len(got) != len(expected):
+        raise SubmissionError(
+            f"row count changed: benchmark has {len(expected)}, submission has {len(got)}"
+        )
+    if set(got) != set(expected):
+        lost = sorted(set(expected) - set(got))[:5]
+        extra = sorted(set(got) - set(expected))[:5]
+        raise SubmissionError(f"guid set differs; missing {lost}, unexpected {extra}")
+    if got != expected:
+        first = next(i for i, (a, b) in enumerate(zip(got, expected)) if a != b)
+        raise SubmissionError(
+            f"guid order differs from the benchmark, first at row {first}. "
+            "Keep the input order -- do not sort or regroup."
+        )
+
+    required = ["guid", "sequence", *(f"rel_{c}" for c in CELL_TYPES)]
+    if list(submission.columns) != required:
+        raise SubmissionError(
+            f"columns must be exactly {required}, got {list(submission.columns)}"
+        )
+
+
 def _align(
     truth: pd.DataFrame, pred: pd.DataFrame
 ) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:

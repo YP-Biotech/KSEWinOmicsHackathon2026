@@ -257,11 +257,34 @@ Three analysis scripts back the accepted decisions, and should be re-run before 
 them: `scripts/analyze_calibration.py` (ADR-0004), `scripts/analyze_homology.py` (ADR-0005) and
 `scripts/analyze_negatives.py` (ADR-0002). `scripts/warmup_report.py` regenerates the warm-up.
 
-Produce a submission from a benchmark CSV that has `guid` and `sequence` but no predictions:
+### Submission-day runbook
+
+`Submission/submission_template.csv` is an **empty shell** — 270 blank rows showing the shape to
+match. It is not an input, and pointing `predict.py` at it fails with a message saying so. The real
+benchmark CSV comes from the organizers.
+
+When it arrives:
 
 ```bash
-python scripts/predict.py --input Submission/benchmark.csv --output Submission/submission_Team.csv
+python scripts/predict.py --input <their-benchmark>.csv --output Submission/submission_Team.csv
 ```
+
+That is the whole procedure. The script validates before it writes, and refuses to produce a file
+that would be scored wrong:
+
+- every ratio finite and strictly positive, no duplicate guids
+- the same guids as the input, **in the same order** — we do not know whether the organizers join
+  on guid or on position, so we preserve both
+- exactly the template's five columns, in the template's order
+
+It then prints the min, median and max of each column. Sanity-check those: every ratio coming out
+above 1 is expected, not a bug — the calibration centres on `κ`, and the scorer defines "active"
+from ground truth, never from our submitted value.
+
+**Pick the model deliberately.** `--model` defaults to `two_stage`, which is pure Python and cannot
+fail for want of a dependency. `two_stage_struct` scores higher but needs ViennaRNA installed to
+fold sequences it has never seen. Bank a file with the safe model first, then upgrade it.
+
 
 Check that the scoring code still behaves before you trust a number from it:
 

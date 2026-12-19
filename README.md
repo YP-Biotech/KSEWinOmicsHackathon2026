@@ -16,8 +16,9 @@ commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md).
 
 | | |
 |---|---|
-| Best out-of-fold score | **34.10 / 75** (`two_stage`, [EXP-002](docs/experiments/EXP-002-two-stage-model.md)); honest estimate 34.4 ± 0.6 under nested tuning |
-| Open decisions | ADR-0002 (negative set), ADR-0005 (homology) — both unowned |
+| Best out-of-fold score | **34.16 / 75** (`two_stage_cw`, [EXP-003](docs/experiments/EXP-003-homology.md)); honest estimate 34.4 ± 0.6 under nested tuning |
+| Open decisions | ADR-0002 (negative set) — **unowned, and the warm-up needs it** |
+| Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
 | Warm-up deliverable | not started |
 | Submission file | not produced |
 
@@ -36,7 +37,7 @@ request gets rejected. To change an accepted decision, open a new one that super
 | [0002](docs/decisions/ADR-0002-negative-set.md) | Negative set strategy | proposed | — | open: how we build negatives and whether we use them at all |
 | [0003](docs/decisions/ADR-0003-training-objective.md) | Training objective | **accepted** | Andris | two stages: detect on all rows, fit magnitude on actives only, logistic gate between them |
 | [0004](docs/decisions/ADR-0004-calibration.md) | Calibration | **accepted** | Andris | one global scale; a per-cell scale breaks block 4 |
-| [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | proposed | — | open: 5-mer kNN vs real homology search; separate heads are mandatory either way |
+| [0005](docs/decisions/ADR-0005-homology-and-cell-type-heads.md) | Homology and cell-type heads | **accepted** | Ivan | keep the 5-mer kNN; no MMseqs2 until a learned feature beats it on myotubes; separate heads mandatory |
 
 ---
 
@@ -142,6 +143,7 @@ Claim a row before you start, so two agents never edit the same file.
 | Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
 | Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
 | Two-stage model | `src/ires/models/two_stage.py` | Andris |
+| Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
 | Structure features | `src/ires/features/` | — |
 | Cell-type descriptors | `src/ires/celltypes/` | — |
 | External positives / negatives | `src/ires/external/` | — |
@@ -191,7 +193,10 @@ python scripts/run_cv.py --model two_stage --note "what changed"
 ```
 
 Models available to `--model`: `constant` and `length_gc` (baselines, EXP-001), `two_stage`
-(current best, EXP-002).
+(EXP-002), `two_stage_cw` (current best, EXP-003).
+
+Two analysis scripts back the accepted decisions, and should be re-run before reopening either:
+`scripts/analyze_calibration.py` (ADR-0004) and `scripts/analyze_homology.py` (ADR-0005).
 
 Produce a submission from a benchmark CSV that has `guid` and `sequence` but no predictions:
 
@@ -235,7 +240,13 @@ anything we leave out.
   within-active ρ. We should say this plainly rather than let an examiner find it.
 - The blend parameters are tuned on out-of-fold predictions, which biases the headline by ~+0.4;
   the honest number is 34.4 ± 0.6.
-- Homology is currently a 5-mer k-mer proxy, not a real alignment search.
+- Homology is currently a 5-mer k-mer proxy, not a real alignment search. Measured as a deliberate
+  choice, not an oversight (ADR-0005).
+- We cannot measure the high-homology regime: grouped folds leave only 7 out-of-fold rows above
+  0.90 similarity to their training fold. If the benchmark holds near-duplicates of training
+  sequences, our estimate is conservative there.
+- Stage 1 has no within-active ordering signal in myotubes at all (ρ ≈ −0.03). Detection there is
+  easy and ranking is untouched.
 - The extension RNA-seq is 3–5 donors per cell type from three different series, raw counts — it
   supports "which ITAFs are on", not calibrated expression differences.
 

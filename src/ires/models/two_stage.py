@@ -30,10 +30,21 @@ def _z(v):
     return (v - np.nanmean(v)) / (np.nanstd(v) + 1e-9)
 
 
-def knn_loo(K, y, k=5, power=8.0):
-    """kNN among the same set, excluding self. Used to build a leak-free train feature."""
+def knn_loo(K, y, k=5, power=8.0, groups=None):
+    """kNN among the same set, excluding self. Builds the training-fold feature.
+
+    `groups` (the `cluster` column) excludes cluster-mates as well as self.
+    Without it the training feature is stronger than the one test rows get:
+    a near-duplicate inside the training fold can be its own neighbour, while
+    a test row never sees its cluster-mates, because the folds are grouped.
+    That asymmetry costs accuracy rather than leaking -- the model over-trusts
+    a feature that is weaker at test time. Measured in EXP-003.
+    """
     S = l2norm(K) @ l2norm(K).T
     np.fill_diagonal(S, -np.inf)
+    if groups is not None:
+        g = np.asarray(groups)
+        S[g[:, None] == g[None, :]] = -np.inf
     order = np.argsort(-S, axis=1)[:, :k]
     out = np.full(len(K), np.nan)
     for i in range(len(K)):
@@ -53,10 +64,10 @@ class TwoStageCell:
         f = np.nan_to_num(f, nan=float(self.mu_all))
         return np.hstack([X, f])
 
-    def fit(self, X, K, y):
+    def fit(self, X, K, y, groups=None):
         ok = ~np.isnan(y)
         self.mu_all = float(np.nanmean(y))
-        kn_tr, sim_tr = knn_loo(K, y, self.k)                 # leak-free train feature
+        kn_tr, sim_tr = knn_loo(K, y, self.k, groups=groups)  # leak-free train feature
         self.m1 = _gbm(1).fit(self._aug(X, kn_tr, sim_tr)[ok], y[ok])
         self.K_all, self.y_all = K, y
         act = ok & (y > 0)
@@ -127,6 +138,7 @@ def calibrate_to_benchmark(pred, rho, kappa, r_hi, active_q):
 # ---------------------------------------------------------------------------
 
 import json
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -149,11 +161,19 @@ def load_config(path: Path | str = CONFIG_PATH) -> dict:
         return json.load(handle)
 
 
-def predict_fn(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
+def predict_fn(
+    train: pd.DataFrame,
+    test: pd.DataFrame,
+    *,
+    exclude_cluster_mates: bool = False,
+) -> pd.DataFrame:
     """Fit the two-stage model on `train` and predict `test`.
 
     Fits from scratch rather than loading a pickle: a checkpoint would have to
     be committed, and the whole fit is about 20 s.
+
+    `exclude_cluster_mates` hides a row's own cluster when building the
+    training kNN feature, so it matches what a test row sees. See EXP-003.
     """
     config = load_config()
     seq_train = train["sequence"].astype(str).str.upper().tolist()
@@ -165,7 +185,12 @@ def predict_fn(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     log2_pred = {}
     for cell in CELLS:
         params = config["params"][cell]
-        model = TwoStageCell().fit(x_train, k_train, train[f"log2_{cell}"].to_numpy(float))
+        model = TwoStageCell().fit(
+            x_train,
+            k_train,
+            train[f"log2_{cell}"].to_numpy(float),
+            groups=train["cluster"].to_numpy() if exclude_cluster_mates else None,
+        )
         p1, zg, zk = model.predict(x_test, k_test)
         p2 = model.stage2(zg, zk, params["kw"])
         log2_pred[cell] = blend(p1, p2, params["alpha"], params["q"], params["width"])
@@ -181,3 +206,7 @@ def predict_fn(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
         ratio = np.where(np.isfinite(ratio), ratio, 2.0 ** KAPPA[cell])
         out[f"rel_{cell}"] = np.clip(ratio, 1e-6, None)
     return pd.DataFrame(out)
+
+
+#: Same model, but the training kNN feature hides each row's cluster-mates.
+predict_fn_clustered = partial(predict_fn, exclude_cluster_mates=True)

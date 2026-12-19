@@ -2,3 +2,4 @@ date,model,commit,total,discrimination,auprc_mtubes,auprc_tcell,auprc_hepa,rho_m
 2026-12-19,constant,8138dd4,0.0,0.0,0.1228,0.1779,0.5601,nan,nan,nan,0.6614,0.7677,0.4345,5,20260101,kappa constant predictor: the floor
 2026-12-19,length_gc,8138dd4,33.2449,15.1151,0.5043,0.7522,0.8779,0.0704,0.3119,0.4741,2.098,1.4798,0.6205,5,20260101,"composition only: length, GC, mononucleotide freqs"
 2026-12-19,two_stage,489d655,34.099,15.3642,0.4919,0.7395,0.8496,0.1135,0.4509,0.5022,0.9925,1.0727,0.3986,5,20260101,"Andris two-stage; blend params tuned on full OOF, so ~+0.4 optimistic (EXP-002)"
+2026-12-19,two_stage_cw,4d38016,34.1595,15.4391,0.4859,0.7434,0.85,0.0923,0.4583,0.5152,0.9908,1.0732,0.3962,5,20260101,EXP-003: kNN training feature hides cluster-mates (ADR-0005)

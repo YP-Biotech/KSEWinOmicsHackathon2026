@@ -7,8 +7,72 @@ IRES activity relative to a PV IRES reference. Built for the KSE Winter Omics Ha
 
 **This README is the team's single source of truth.** If a strategic choice is not written down
 here or in [`docs/decisions/`](docs/decisions/), it is not a team decision — it is one person's
-opinion living in one person's chat history. Read [How we work](#how-we-work) before your first
-commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md).
+opinion living in one person's chat history. How we work is the next section — read it before
+your first commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md), which it loads itself.
+
+## How we work
+
+Most of us are working through an AI agent. That is fine — it is also why this repository is
+organised the way it is. Several agents, each seeing only its own chat, will happily re-decide
+the same question several different ways. Written decisions are what stop that.
+
+```mermaid
+flowchart TD
+    R["README.md — the spine<br/>status · decision index · rules"]
+    A["1 · Read the context<br/>README → CLAUDE.md → decisions"]
+    D["2 · Open a decision record<br/>docs/decisions/ADR-NNNN.md"]
+    B["3 · Build on a branch<br/>one owner per module"]
+    S["4 · Score it, then log it<br/>grouped CV · the 75-point metric"]
+    M["5 · Review and merge<br/>decision accepted or rejected"]
+
+    R --> A --> D --> B --> S --> M
+    M -- "spine updated" --> R
+```
+
+Nothing becomes team strategy until it is written down and scored the same way as everything
+else. To change how we work, edit the diagram above — it is plain Mermaid text, so open it as a
+pull request and we argue about the diff.
+
+**The loop:**
+
+1. **Read first.** `README.md`, then `CLAUDE.md`, then any decision record touching your area.
+2. **Decide in the open.** Changing strategy? Add a decision record as `proposed` *before* writing
+   the code. Use [the template](docs/decisions/ADR-template.md).
+3. **Build on a branch.** `git checkout -b yourname/short-topic`. One owner per module — see the
+   ownership table below.
+4. **Score it, then log it.** `python scripts/run_cv.py --model yours --note "what changed"`.
+   Write up the run in `docs/experiments/` using [the template](docs/experiments/EXP-template.md).
+   A claim without a leaderboard row is not a result.
+5. **Open a pull request.** The template asks which decision you are acting under and what the
+   score did. Review flips the decision to `accepted` or `rejected`, and updates the decision
+   index below.
+
+**Rules that are not negotiable:**
+
+- Never report a number from your own metric code. Only `ires.scoring` counts.
+- Never split without grouping on `cluster`.
+- Never edit `Data/`, `Task/` or `Submission/scoring_leaflet.pdf`.
+- **Never read the raw data into an AI agent's context** — no `cat`/`head` of the TSVs or of a
+  benchmark CSV. Scripts may read the files; your chat transcript may not hold their rows. The
+  sequences are Yuria-Pharm's and we were asked to check before redistributing them. Aggregates,
+  statistics and plots are fine. `CLAUDE.md` states this in full.
+- Never commit model checkpoints, generated features, or big intermediate files.
+- An `accepted` decision binds you until a new record supersedes it.
+
+### Module ownership
+
+Claim a row before you start, so two agents never edit the same file.
+
+| Area | Path | Owner |
+|---|---|---|
+| Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
+| Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
+| Two-stage model | `src/ires/models/two_stage.py` | Andris |
+| Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
+| Structure features | `src/ires/features/` | — |
+| Cell-type descriptors | `src/ires/celltypes/` | — |
+| Negative-set controls | `src/ires/external/negatives.py` | Ivan |
+| External positives (IRESite, Rfam) | `src/ires/external/` | — **unsourced** |
 
 ---
 
@@ -20,7 +84,7 @@ commit, and point your AI agent at [`CLAUDE.md`](CLAUDE.md).
 | Open decisions | none — all five accepted |
 | Clearest gap | myotube within-active ranking: stage 1 has no ordering signal there at all |
 | Known blind spot | the hepatocyte head is reading composition only ([EXP-004](docs/experiments/EXP-004-negative-set-controls.md)) |
-| Warm-up deliverable | not started |
+| Warm-up deliverable | done — [docs/warmup.md](docs/warmup.md), regenerate with `scripts/warmup_report.py` |
 | Submission file | not produced |
 
 Update this table in the same pull request that changes the thing it describes.
@@ -101,54 +165,6 @@ Positives beyond the MPRA set (IRESite, Rfam, published MPRA) and the entire neg
 1,686 sequences, 1,522 clusters. Random splits put near-duplicates on both sides of the fold
 boundary and inflate every number. **Always group by `cluster`.** `ires.validation` does this for
 you; that is the whole reason it exists.
-
----
-
-## How we work
-
-Most of us are working through an AI agent. That is fine — it is also why this repository is
-organised the way it is. Five agents, each seeing only its own chat, will happily re-decide the
-same question five different ways. Written decisions are what stop that.
-
-**The loop:**
-
-1. **Read first.** `README.md`, then `CLAUDE.md`, then any decision record touching your area.
-2. **Decide in the open.** Changing strategy? Add a decision record as `proposed` *before* writing
-   the code. Use [the template](docs/decisions/ADR-template.md).
-3. **Build on a branch.** `git checkout -b yourname/short-topic`. One owner per module — see the
-   ownership table below.
-4. **Score it, then log it.** `python scripts/run_cv.py --model yours --note "what changed"`.
-   Write up the run in `docs/experiments/` using [the template](docs/experiments/EXP-template.md).
-   A claim without a leaderboard row is not a result.
-5. **Open a pull request.** The template asks which decision you are acting under and what the
-   score did. Review flips the decision to `accepted` or `rejected`, and updates the index above.
-
-**Rules that are not negotiable:**
-
-- Never report a number from your own metric code. Only `ires.scoring` counts.
-- Never split without grouping on `cluster`.
-- Never edit `Data/`, `Task/` or `Submission/scoring_leaflet.pdf`.
-- **Never read the raw data into an AI agent's context** — no `cat`/`head` of the TSVs or of a
-  benchmark CSV. Scripts may read the files; your chat transcript may not hold their rows. The
-  sequences are Yuria-Pharm's and we were asked to check before redistributing them. Aggregates,
-  statistics and plots are fine. `CLAUDE.md` states this in full.
-- Never commit model checkpoints, generated features, or big intermediate files.
-- An `accepted` decision binds you until a new record supersedes it.
-
-### Module ownership
-
-Claim a row before you start, so two agents never edit the same file.
-
-| Area | Path | Owner |
-|---|---|---|
-| Scoring and validation | `src/ires/scoring.py`, `src/ires/validation.py` | — (change only via ADR) |
-| Sequence and k-mer features | `src/ires/features/kmers.py` | Andris |
-| Two-stage model | `src/ires/models/two_stage.py` | Andris |
-| Homology / kNN analysis | `scripts/analyze_homology.py` | Ivan |
-| Structure features | `src/ires/features/` | — |
-| Cell-type descriptors | `src/ires/celltypes/` | — |
-| Negative-set controls | `src/ires/external/negatives.py` | Ivan |
-| External positives (IRESite, Rfam) | `src/ires/external/` | — **unsourced** |
 
 ---
 

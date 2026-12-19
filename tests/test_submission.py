@@ -140,3 +140,41 @@ def test_the_fallback_guard_spares_models_that_do_not_need_boosters(
         predict.HAS_LGBM = monkeypatched
 
     assert code == 0 and out.exists()
+
+
+# --- benchmark alphabet normalisation -------------------------------------
+# Regression test. The organizers' benchmark may arrive in RNA alphabet; every
+# feature builder counts over ACGT, so an unmapped U is skipped rather than
+# counted and the submission is quietly wrong. Nothing raises, so only a test
+# catches it.
+
+def test_benchmark_rna_alphabet_is_normalised(tmp_path):
+    import pandas as pd
+    from ires.data import load_benchmark
+
+    csv = tmp_path / "bench_rna.csv"
+    pd.DataFrame({"guid": ["a", "b"],
+                  "sequence": ["ACGUUUACGU", "GGCCUUAAGG"]}).to_csv(csv, index=False)
+
+    loaded = load_benchmark(csv)
+    assert loaded["sequence"].tolist() == ["ACGTTTACGT", "GGCCTTAAGG"]
+    assert not loaded["sequence"].str.contains("U").any()
+
+
+def test_benchmark_lowercase_is_normalised(tmp_path):
+    import pandas as pd
+    from ires.data import load_benchmark
+
+    csv = tmp_path / "bench_lower.csv"
+    pd.DataFrame({"guid": ["a"], "sequence": ["acgtacgt"]}).to_csv(csv, index=False)
+    assert load_benchmark(csv)["sequence"].tolist() == ["ACGTACGT"]
+
+
+def test_benchmark_dna_is_unchanged(tmp_path):
+    import pandas as pd
+    from ires.data import load_benchmark
+
+    csv = tmp_path / "bench_dna.csv"
+    seqs = ["ACGTACGTAC", "TTTTGGGGCC"]
+    pd.DataFrame({"guid": ["a", "b"], "sequence": seqs}).to_csv(csv, index=False)
+    assert load_benchmark(csv)["sequence"].tolist() == seqs
